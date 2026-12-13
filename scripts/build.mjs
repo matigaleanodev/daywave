@@ -121,7 +121,8 @@ const config = check
       spotifyPlaylistPlayers: [],
     }
   : productionConfig(workspace);
-const environment = { ...config, fixtures: false };
+// coverResolver: el front pide /covers y el Worker decide; sin credenciales responde 503 y queda el respaldo.
+const environment = { ...config, coverResolver: true, fixtures: false };
 const configDir = new URL('.tmp/', workspace);
 const productionEnvironment = new URL('environment.production.ts', configDir);
 mkdirSync(configDir, { recursive: true });

@@ -28,8 +28,9 @@ const upstream = new Map();
 let mf;
 
 before(async () => {
-  const [worker, template] = await Promise.all([
+  const [worker, covers, template] = await Promise.all([
     readFile(new URL('./index.js', import.meta.url), 'utf8'),
+    readFile(new URL('./covers.mjs', import.meta.url), 'utf8'),
     readFile(new URL('../src/index.html', import.meta.url), 'utf8'),
   ]);
   mf = new Miniflare(
@@ -38,6 +39,7 @@ before(async () => {
       cf: false,
       modules: [
         { type: 'ESModule', path: 'worker/index.js', contents: worker },
+        { type: 'ESModule', path: 'worker/covers.mjs', contents: covers },
         {
           type: 'ESModule',
           path: 'deploy/production.json',
@@ -101,7 +103,9 @@ test('renders an editorial Player Card on the Angular edition and preserves fram
   assert.equal(meta(document, 'twitter:card'), 'player');
   assert.equal(meta(document, 'twitter:title'), 'Song & <Test> · Artist (1994)');
   assert.equal(meta(document, 'twitter:description'), track.descriptionEn);
-  assert.equal(meta(document, 'twitter:image'), track.coverUrl);
+  assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
+  assert.equal(meta(document, 'og:image'), `${site}/social-card.png`);
+  assert.equal(meta(document, 'og:image:width'), '1200');
   assert.equal(meta(document, 'twitter:player'), `${site}/player/${date}`);
   assert.equal(meta(document, 'twitter:player:width'), '1280');
   assert.equal(meta(document, 'twitter:player:height'), '800');
@@ -186,14 +190,21 @@ test('HEAD keeps the same dynamic cache policy and omits the response body', asy
   }
 });
 
-test('a missing or unusable cover falls back to the site image', async () => {
-  mockTrack(date, 200, {
-    data: { ...track, coverUrl: 'https://user:password@invalid.example/image' },
-  });
-  const response = await request(`/tracks/${date}`);
-  const { document } = new JSDOM(await response.text()).window;
-  assert.equal(meta(document, 'twitter:card'), 'player');
-  assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
+test('social cards always use Daywave art, never the album cover', async () => {
+  for (const coverUrl of [
+    track.coverUrl,
+    'https://user:password@invalid.example/image',
+    undefined,
+  ]) {
+    mockTrack(date, 200, { data: { ...track, coverUrl } });
+    const response = await request(`/tracks/${date}`);
+    const html = await response.text();
+    const { document } = new JSDOM(html).window;
+    assert.equal(meta(document, 'twitter:card'), 'player');
+    assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
+    assert.equal(meta(document, 'og:image'), `${site}/social-card.png`);
+    assert.doesNotMatch(html, /scdn\.co/);
+  }
 });
 
 test('an upstream redirect does not supply metadata', async () => {
@@ -224,7 +235,7 @@ test('an English edition address opens with an English card and English page met
   assert.equal(meta(document, 'og:locale:alternate'), 'es_AR');
   assert.equal(meta(document, 'og:description'), track.descriptionEn);
   assert.equal(meta(document, 'twitter:card'), 'player');
-  assert.equal(meta(document, 'og:image:alt'), 'Album "Name" album cover by Artist');
+  assert.equal(meta(document, 'og:image:alt'), 'Daywave. One song shared every day.');
   assert.equal(document.querySelectorAll('meta[property="og:title"]').length, 1);
   assert.deepEqual(links(document), {
     canonical: `${site}/en/tracks/${date}`,
@@ -244,7 +255,7 @@ test('a Spanish edition address opens with the Spanish note', async () => {
   assert.equal(meta(document, 'og:url'), `${site}/es/tracks/${date}`);
   assert.equal(meta(document, 'og:description'), track.description);
   assert.equal(meta(document, 'twitter:description'), track.description);
-  assert.equal(meta(document, 'og:image:alt'), 'Portada de Album "Name", de Artist');
+  assert.equal(meta(document, 'og:image:alt'), 'Daywave. Una canción compartida cada día.');
   assert.equal(links(document).canonical, `${site}/es/tracks/${date}`);
 });
 

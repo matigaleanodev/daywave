@@ -81,8 +81,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
             >.
           </li>
           <li>
-            <strong>Spotify</strong> hosts the album artwork that the API provides, so your browser
-            requests those images from Spotify's servers. Links to Spotify open in a new tab.
+            <strong>Spotify</strong> hosts the album artwork. Daywave looks up the cover of each
+            published edition when it is shown and sends your browser to Spotify's servers for the
+            image; Daywave does not store it. Links to Spotify open in a new tab.
           </li>
         </ul>
         <p>
@@ -205,9 +206,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
             >.
           </li>
           <li>
-            <strong>Spotify</strong> aloja las portadas que entrega la API, así que tu navegador
-            pide esas imágenes a los servidores de Spotify. Los enlaces a Spotify se abren en otra
-            pestaña.
+            <strong>Spotify</strong> aloja las portadas. Daywave busca la portada de cada edición
+            publicada cuando se muestra y tu navegador pide la imagen a los servidores de Spotify;
+            Daywave no la guarda. Los enlaces a Spotify se abren en otra pestaña.
           </li>
         </ul>
         <p>

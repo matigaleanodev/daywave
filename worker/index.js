@@ -1,4 +1,5 @@
 import config from '../deploy/production.json';
+import { coverResponse, createCoverResolver } from './covers.mjs';
 
 const { apiBaseUrl, siteUrl } = config;
 
@@ -46,41 +47,64 @@ function notFound(method) {
   });
 }
 
-async function publishedTrack(date) {
-  // UTC fija la misma visibilidad pública para todos los lectores de tarjetas.
-  // La API aplica el corte editorial. Solo se valida el formato y la fecha del objeto devuelto.
+/**
+ * The edition as the public API returns it for `timeZone`. The API applies the editorial cut-off;
+ * this only checks the shape and the date of the returned object. `missing` is the API's 404,
+ * `failed` anything else that is not a usable edition.
+ */
+async function findEdition(date, timeZone) {
   try {
-    const response = await fetch(`${apiBaseUrl.replace(/\/$/, '')}/tracks/${date}?timezone=UTC`, {
-      headers: { Accept: 'application/json' },
-      redirect: 'manual',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(1500),
-    });
-    if (!response.ok) return null;
+    const response = await fetch(
+      `${apiBaseUrl.replace(/\/$/, '')}/tracks/${date}?timezone=${encodeURIComponent(timeZone)}`,
+      {
+        headers: { Accept: 'application/json' },
+        redirect: 'manual',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(1500),
+      },
+    );
+    if (response.status === 404) return { status: 'missing' };
+    if (!response.ok) return { status: 'failed' };
     const { data } = await response.json();
     if (
       data?.date !== date ||
-      typeof data.spotifyTrackId !== 'string' ||
-      !spotifyId.test(data.spotifyTrackId) ||
       ![data.title, data.artist, data.album].every(
         (value) => typeof value === 'string' && value.trim(),
       ) ||
       !Number.isInteger(data.releaseYear)
     ) {
-      return null;
+      return { status: 'failed' };
     }
-    return data;
+    return { status: 'found', track: data };
   } catch {
-    return null;
+    return { status: 'failed' };
   }
 }
 
-function coverImage(coverUrl) {
-  if (typeof coverUrl === 'string' && URL.canParse(coverUrl)) {
-    const url = new URL(coverUrl);
-    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
-  }
-  return `${siteUrl}/social-card.png`;
+async function publishedTrack(date) {
+  // UTC fija la misma visibilidad pública para todos los lectores de tarjetas.
+  const edition = await findEdition(date, 'UTC');
+  return edition.status === 'found' &&
+    typeof edition.track.spotifyTrackId === 'string' &&
+    spotifyId.test(edition.track.spotifyTrackId)
+    ? edition.track
+    : null;
+}
+
+// Las tarjetas sociales usan siempre arte propio de Daywave, nunca la portada de Spotify.
+const socialCard = `${siteUrl}/social-card.png`;
+
+let covers;
+function coverResolver() {
+  // Pacific/Kiritimati (UTC+14) es la zona en la que la API publica primero cada fecha: la portada
+  // existe desde que la edición puede verse en algún lugar, y nunca antes.
+  covers ??= createCoverResolver({
+    findEdition: (date) => findEdition(date, 'Pacific/Kiritimati'),
+    cache: globalThis.caches?.default,
+    cacheBase: siteUrl,
+    log: (entry) => console.log(JSON.stringify(entry)),
+  });
+  return covers;
 }
 
 const copy = {
@@ -95,7 +119,7 @@ const copy = {
     privacy: 'Política de privacidad · Daywave',
     terms: 'Términos de uso · Daywave',
     note: (track) => track.description,
-    cover: (track) => `Portada de ${track.album}, de ${track.artist}`,
+    cardAlt: 'Daywave. Una canción compartida cada día.',
   },
   en: {
     lang: 'en',
@@ -107,7 +131,7 @@ const copy = {
     privacy: 'Privacy policy · Daywave',
     terms: 'Terms of use · Daywave',
     note: (track) => track.descriptionEn,
-    cover: (track) => `${track.album} album cover by ${track.artist}`,
+    cardAlt: 'Daywave. One song shared every day.',
   },
 };
 
@@ -190,8 +214,8 @@ function localizedPage(asset, page, track, method) {
   }
   if (card) {
     const title = `${track.title} · ${track.artist} (${track.releaseYear})`;
-    const image = coverImage(track.coverUrl);
-    const imageAlt = copy[card.language].cover(track);
+    const image = socialCard;
+    const imageAlt = copy[card.language].cardAlt;
     tags.push(
       ['property', 'og:type', 'music.song'],
       ['property', 'og:title', title],
@@ -228,8 +252,6 @@ function localizedPage(asset, page, track, method) {
     'link[rel="canonical"]',
     'link[rel="alternate"][hreflang]',
   ];
-  if (card)
-    oldTags.push(...['type', 'width', 'height'].map((key) => `meta[property="og:image:${key}"]`));
   const rewriter = new HTMLRewriter();
   for (const selector of oldTags) rewriter.on(selector, { element: (tag) => tag.remove() });
   if (text) {
@@ -278,6 +300,11 @@ export default {
     const { pathname } = new URL(request.url);
     const { method } = request;
     if (method !== 'GET' && method !== 'HEAD') return notFound(method);
+
+    if (pathname === '/covers' || pathname.startsWith('/covers/')) {
+      const date = /^\/covers\/([^/]+)$/.exec(pathname)?.[1];
+      return coverResponse(await coverResolver().resolve(date, env), method);
+    }
 
     if (pathname === '/player' || pathname.startsWith('/player/')) {
       const date = /^\/player\/([^/]+)\/?$/.exec(pathname)?.[1];

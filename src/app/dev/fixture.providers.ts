@@ -43,6 +43,8 @@ const fixtureTracks: readonly Track[] = Array.from({ length: 35 }, (_, index) =>
     selectionCriterion: 'development-fixture',
     createdAt: date + 'T00:00:00.000Z',
     ...(index % 2 === 0 && { coverUrl: '/fixtures/cover.svg' }),
+    // An image that fails to load, to check the fallback without layout shifts or retries.
+    ...(index % 6 === 4 && { coverUrl: '/fixtures/cover-unavailable.svg' }),
     ...(index >= fixtureVariants.length &&
       index % 2 === 0 && {
         description: 'Esta es una muestra ficticia para explorar la interfaz.',

@@ -16,7 +16,7 @@
     "verify:dist": "node scripts/verify-dist.mjs",
     "preview": "npm run build && npm run verify:dist && wrangler dev --ip 127.0.0.1",
     "verify:site": "node scripts/verify-site.mjs",
-    "test:worker": "node --test worker/player-cards.test.mjs"
+    "test:worker": "node --test worker/player-cards.test.mjs worker/covers.test.mjs worker/covers-route.test.mjs"
   },
   "private": true,
   "packageManager": "npm@11.19.1",

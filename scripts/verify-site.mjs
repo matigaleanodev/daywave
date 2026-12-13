@@ -146,6 +146,15 @@ for (const path of ['/chunk-INEXISTENTE.js', '/fonts/inexistente.woff2']) {
   for (const [headers, label] of variants) await check(path, missing, headers, label);
 }
 
+// /covers solo acepta fechas: cualquier otra ruta es 404 sin consultar a nadie ni cargar la app.
+const noCover = { status: 404, type: 'text/plain', cache: 'public, max-age=300' };
+for (const path of ['/covers', '/covers/nada', '/covers/2027-01-05/extra']) {
+  const response = await check(path, noCover);
+  if (response && response.headers['x-robots-tag'] !== 'noindex') {
+    failures.push(`${path}: sin X-Robots-Tag noindex`);
+  }
+}
+
 // Contra el sitio publicado, la API tiene que aceptar su origen por CORS.
 if (origin === siteUrl) {
   try {

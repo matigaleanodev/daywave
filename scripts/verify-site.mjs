@@ -74,7 +74,7 @@ const variants = [
 
 const page = { status: 200, type: 'text/html', cache: revalidate };
 const edition = '/tracks/2027-01-05';
-const routes = ['/', '/history', edition, '/history/', '/ruta-inexistente'];
+const routes = ['/', '/history', edition, '/history/', '/ruta-inexistente', '/en', '/es/history'];
 for (const path of routes) {
   // Navegador y lector de enlaces sin cabeceras Sec-Fetch: los dos reciben index.html completo.
   for (const [headers, label] of variants) {
@@ -107,6 +107,14 @@ for (const path of routes) {
           `<meta property="og:image" content="${siteUrl}/social-card.png"`,
           '<meta name="twitter:card" content="summary_large_image"',
         ];
+    // Las direcciones con idioma llegan con su `lang` y su canonical sin depender de JavaScript.
+    const language = path.match(/^\/(es|en)(?:\/|$)/)?.[1];
+    if (language) {
+      tags.push(
+        `<html lang="${language === 'es' ? 'es-AR' : 'en'}"`,
+        `<link rel="canonical" href="${siteUrl}${path}"`,
+      );
+    }
     for (const tag of tags) {
       if (!response.body.includes(tag)) failures.push(`${path} (${label}): falta ${tag}`);
     }

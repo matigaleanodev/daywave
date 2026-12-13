@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { spanishBrowser } from '../testing/languages';
 import { AlbumCover } from './album-cover';
 
 describe('AlbumCover', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [spanishBrowser] }));
+
   it('keeps an accessible fallback and loads a new image after an error', () => {
     const fixture = TestBed.createComponent(AlbumCover);
     fixture.componentRef.setInput('src', 'https://example.com/first.webp');

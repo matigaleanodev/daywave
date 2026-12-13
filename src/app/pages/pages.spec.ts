@@ -6,7 +6,9 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { environment } from '../../environments/environment';
 import { routes } from '../app.routes';
+import { provideI18n } from '../core/i18n/provide-i18n';
 import type { Track } from '../core/track';
+import { spanishBrowser } from '../testing/languages';
 import { apiError, sampleTrack, sampleTrackWithEditorial } from '../testing/sample-track';
 
 describe('Public pages', () => {
@@ -53,7 +55,13 @@ describe('Public pages', () => {
       timeZone: timezone,
     });
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideI18n(),
+        spanishBrowser,
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     document = TestBed.inject(DOCUMENT);
@@ -532,7 +540,7 @@ describe('Public pages', () => {
       sampleTrackWithEditorial.coverUrl,
     );
     expect(harness.routeNativeElement?.querySelector('time')?.textContent?.trim()).toBe(
-      'January 1, 2027',
+      '1 de enero de 2027',
     );
     const spotify = harness.routeNativeElement?.querySelector('a[target="_blank"]');
     expect(spotify?.getAttribute('href')).toBe(sampleTrack.spotifyUrl);
@@ -841,6 +849,7 @@ describe('Public pages', () => {
     expect(page().querySelector('h1')?.textContent).toContain('Política de privacidad');
     expect(page().getAttribute('lang')).toBeNull();
     expect(text()).toContain('365-tracks-theme');
+    expect(text()).toContain('daywave-language');
     expect(text()).toContain('Escuchar acá');
     expect(
       page().querySelector('a[href="https://www.spotify.com/legal/cookies-policy/"]'),
@@ -851,6 +860,8 @@ describe('Public pages', () => {
     await harness.navigateByUrl('/privacy');
     expect(page().querySelector('h1')?.textContent).toContain('Privacy policy');
     expect(page().getAttribute('lang')).toBe('en');
+    expect(text()).toContain('“Listen here”');
+    expect(text()).not.toContain('Escuchar');
     expect(page().querySelector('a[href="/privacidad"]')).not.toBeNull();
     expect(document.title).toBe('Privacy policy · Daywave');
     http.verify();

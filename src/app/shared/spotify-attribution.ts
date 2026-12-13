@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { I18n } from '../core/i18n/i18n';
 
 /**
  * Spotify attribution for the metadata and artwork shown on the page. The mark is Spotify's own
  * full logo (icon and wordmark, "Full_Logo_Black_RGB.svg" from developer.spotify.com/documentation/design),
  * unaltered and in its monochrome colorway: black on the light theme, white on the dark one.
  * It is never placed on artwork and is wider than the 70 px minimum. The icon is as tall as the logo
- * (24 px), so the layout leaves at least 12 px, half of it, on every side. It carries no link: the "Escuchar en Spotify" action does.
+ * (24 px), so the layout leaves at least 12 px, half of it, on every side. It carries no link: the "Listen on Spotify" action does.
  */
 @Component({
   selector: 'app-spotify-attribution',
@@ -27,7 +28,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         d="m803.56,98.29c.82-.6,1.23-1.4,1.23-2.39s-.4-1.83-1.2-2.43c-.8-.6-1.96-.9-3.48-.9h-5.36v11.2h2.59v-4.45h1.41l3.41,4.45h3.18l-3.73-4.72c.79-.15,1.46-.4,1.96-.77Zm-3.86-.99h-2.36v-2.74h2.45c.73,0,1.29.11,1.68.34.39.23.59.58.59,1.06,0,.45-.21.79-.61,1.01-.41.23-.99.34-1.75.34Z"
       />
     </svg>
-    <span class="sr-only">Datos y portadas de Spotify</span>`,
+    <span class="sr-only">{{ i18n.t().player.attribution }}</span>`,
   styles: `
     :host {
       display: block;
@@ -47,4 +48,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SpotifyAttribution {}
+export class SpotifyAttribution {
+  protected readonly i18n = inject(I18n);
+}

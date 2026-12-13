@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
+import { I18n } from '../core/i18n/i18n';
 
 @Component({
   selector: 'app-album-cover',
@@ -7,10 +15,11 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } fro
     '[class.thumbnail]': 'thumbnail()',
     '[attr.aria-hidden]': 'thumbnail() ? "true" : null',
   },
-  template: `@if (!showFallback()) {
+  template: `@let text = i18n.t().cover;
+    @if (!showFallback()) {
       <img
         [src]="src()"
-        [alt]="thumbnail() ? '' : 'Portada de ' + album()"
+        [alt]="thumbnail() ? '' : text.alt(album())"
         [loading]="priority() ? 'eager' : 'lazy'"
         [attr.fetchpriority]="priority() ? 'high' : 'auto'"
         width="640"
@@ -20,14 +29,14 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } fro
     } @else if (thumbnail()) {
       <span class="thumbnail-placeholder"><span></span></span>
     } @else if (editionLabel(); as label) {
-      <div class="edition-sleeve" role="img" aria-label="Portada no disponible">
+      <div class="edition-sleeve" role="img" [attr.aria-label]="text.unavailable">
         <span>daywave</span>
         <strong class="cover-number">{{ label }}</strong>
         <strong class="cover-album" dir="auto">{{ album() }}</strong>
-        <span>Portada no disponible</span>
+        <span>{{ text.unavailable }}</span>
       </div>
     } @else {
-      <span class="fallback" role="img" [attr.aria-label]="'Portada no disponible: ' + album()"
+      <span class="fallback" role="img" [attr.aria-label]="text.unavailableFor(album())"
         ><span aria-hidden="true">♪</span></span
       >
     }`,
@@ -114,6 +123,7 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } fro
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AlbumCover {
+  protected readonly i18n = inject(I18n);
   readonly src = input.required<string | undefined>();
   readonly album = input.required<string>();
   readonly priority = input(false);

@@ -1,4 +1,5 @@
 @let song = track();
+@let text = t();
 <article
   class="edition-rule edition-feature"
   [class.edition-with-attribution]="!fixtures"
@@ -8,14 +9,13 @@
     <div class="masthead">
       @if (folio(); as number) {
         <span class="edition-folio enter-rise [--motion-shift:.12em]" [attr.data-folio]="number"
-          ><span class="sr-only">Edición </span>{{ number }}</span
+          ><span class="sr-only">{{ text.edition.folio }}</span
+          >{{ number }}</span
         >
       }
       <div class="dateline edition-caps enter-fade [--enter-delay:80ms]">
-        <span class="block text-edition-accent">Edición diaria</span>
-        <time class="text-muted" [attr.datetime]="song.date">
-          {{ song.date + 'T00:00:00Z' | date: 'longDate' : 'UTC' }}
-        </time>
+        <span class="block text-edition-accent">{{ text.edition.daily }}</span>
+        <time class="text-muted" [attr.datetime]="song.date">{{ date() }}</time>
       </div>
     </div>
     <h1
@@ -39,7 +39,7 @@
           target="_blank"
           rel="noopener noreferrer"
         >
-          Escuchar en Spotify
+          {{ text.edition.listen }}
           <svg
             class="size-[1.125rem] shrink-0"
             viewBox="0 0 24 24"
@@ -52,11 +52,11 @@
           >
             <path d="M13 5h6v6m0-6-9 9M19 13v6H5V5h6" />
           </svg>
-          <span class="sr-only"> (se abre en otra pestaña)</span>
+          <span class="sr-only"> {{ text.common.newTab }}</span>
         </a>
         <app-spotify-listen
           [uri]="trackUri()"
-          [subject]="song.title + ', de ' + song.artist"
+          [subject]="text.edition.subject(song.title, song.artist)"
           [url]="song.spotifyUrl"
         />
       </div>
@@ -69,12 +69,7 @@
   <app-record-sleeve
     class="edition-art"
     [number]="coverNumber"
-    [label]="
-      'DAYWAVE · ' +
-      (folio() ? 'EDICIÓN ' + folio() + ' · ' : '') +
-      (song.date + 'T00:00:00Z' | date: 'longDate' : 'UTC' | uppercase) +
-      ' · '
-    "
+    [label]="sleeveLabel()"
     [playing]="playback.playing()"
   >
     <app-album-cover
@@ -94,11 +89,13 @@
       [class.drop-cap]="dropCap()"
     >
       <h2 class="edition-caps enter-fade text-edition-accent [--enter-delay:440ms]">
-        Por qué esta canción
+        {{ text.edition.whyThisSong }}
       </h2>
-      @for (paragraph of paragraphs(); track $index) {
-        <p class="enter-fade [--enter-delay:500ms]" dir="auto">{{ paragraph }}</p>
-      }
+      <div [attr.lang]="noteLanguage()">
+        @for (paragraph of paragraphs(); track $index) {
+          <p class="enter-fade [--enter-delay:500ms]" dir="auto">{{ paragraph }}</p>
+        }
+      </div>
     </section>
   }
 </article>

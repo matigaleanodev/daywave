@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { I18n } from '../core/i18n/i18n';
 import { SongPlayback, watchPlayback } from './spotify-playback';
 import { SpotifyPlayers, type SpotifyEmbedController } from './spotify-players';
 
@@ -22,25 +23,30 @@ export type SpotifyEmbedState = 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-spotify-embed-frame',
   template: `
+    @let text = i18n.t();
     <div class="frame" [hidden]="state() === 'error'" [style.height.px]="height()">
       <div #slot></div>
     </div>
     @if (state() === 'error') {
       <p class="player-error" role="alert">
-        No pudimos cargar el reproductor.
+        {{ text.player.error }}
         <a
           class="edition-link underline underline-offset-[.2em]"
           [href]="url()"
           target="_blank"
           rel="noopener noreferrer"
-          >Escuchala en Spotify<span class="sr-only"> (se abre en otra pestaña)</span></a
+          >{{ text.player.listenOnSpotify
+          }}<span class="sr-only"> {{ text.common.newTab }}</span></a
         >
       </p>
     }
     <p class="player-note">
-      Spotify puede usar cookies en este reproductor.
-      <a class="underline underline-offset-[.2em]" routerLink="/privacidad" target="_blank"
-        >Privacidad<span class="sr-only"> (se abre en otra pestaña)</span></a
+      {{ text.player.cookies }}
+      <a
+        class="underline underline-offset-[.2em]"
+        [routerLink]="i18n.language() === 'es' ? '/privacidad' : '/privacy'"
+        target="_blank"
+        >{{ text.player.privacy }}<span class="sr-only"> {{ text.common.newTab }}</span></a
       >
     </p>
   `,
@@ -83,6 +89,7 @@ export type SpotifyEmbedState = 'loading' | 'ready' | 'error';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SpotifyEmbedFrame {
+  protected readonly i18n = inject(I18n);
   private readonly players = inject(SpotifyPlayers);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly uri = input.required<string>();

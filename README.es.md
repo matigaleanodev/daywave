@@ -27,7 +27,7 @@ Abrir `http://localhost:4200`. El entorno de desarrollo consume `http://localhos
 npm run start:fixtures
 ```
 
-Este modo local separado intercepta los tres endpoints de canciones. Sus canciones, fechas y portadas originales de ejemplo son ficticias y llevan un aviso de demostración. La demo oculta los enlaces ficticios a Spotify e incluye canciones con y sin portada y descripción. Abrí `/?fixture=empty` o `/history?fixture=empty` para probar los estados sin publicación e historial vacío, y `/?fixture=prelaunch` para ver el prelanzamiento sin depender de la fecha del dispositivo (fuera de ese parámetro, el modo fixtures ignora la fecha de estreno). Usá `?fixture=error` en la ruta para simular HTTP 500. Los fixtures y sus recursos quedan fuera del build de producción.
+Este modo local separado intercepta los tres endpoints de canciones. Sus canciones, fechas y portadas originales de ejemplo son ficticias y llevan un aviso de demostración. La demo oculta los enlaces ficticios a Spotify e incluye canciones con y sin portada, con nota en uno, ambos o ningún idioma, y títulos largos, acentuados y en otros alfabetos. Abrí `/?fixture=empty` o `/history?fixture=empty` para probar los estados sin publicación e historial vacío, y `/?fixture=prelaunch` para ver el prelanzamiento sin depender de la fecha del dispositivo (fuera de ese parámetro, el modo fixtures ignora la fecha de estreno). Usá `?fixture=error` en la ruta para simular HTTP 500. Los fixtures y sus recursos quedan fuera del build de producción.
 
 ```sh
 npm run lint
@@ -49,8 +49,9 @@ Angular 22 standalone, TypeScript strict, SCSS, rutas lazy con Angular Router y 
 | `/tracks/:date`           | Canción de una fecha o estado sin publicación           |
 | `/privacidad`, `/privacy` | Política de privacidad en español e inglés              |
 | `/terminos`, `/terms`     | Términos de uso en español e inglés                     |
+| `/es/...`, `/en/...`      | Inicio, historial y ediciones en un idioma fijo         |
 
-`src/app/core` contiene el contrato tipado y la validación de respuestas; `pages`, las vistas enrutadas; `shared`, la portada y la presentación completa de una canción. `src/app/dev` y `dev-assets` contienen fixtures locales. El selector de tema sigue al sistema por defecto y guarda una elección explícita de Claro u Oscuro. Las fechas sin hora se presentan en UTC para evitar mostrar el día anterior en zonas negativas. El backend determina el día de publicación compartido.
+`src/app/core` contiene el contrato tipado y la validación de respuestas; `pages`, las vistas enrutadas; `shared`, la portada y la presentación completa de una canción. `src/app/dev` y `dev-assets` contienen fixtures locales. El selector de tema sigue al sistema por defecto y guarda una elección explícita de Claro u Oscuro. `src/app/core/i18n` contiene los diccionarios en español e inglés y el servicio `I18n`: el idioma sale del prefijo de la dirección (`/es`, `/en`) o de la página legal, después de la elección guardada con el selector ES/EN y por último del navegador (inglés por defecto). Cambiar de idioma conserva la página y sus datos. Las fechas sin hora se presentan en UTC para evitar mostrar el día anterior en zonas negativas. El backend determina el día de publicación compartido.
 
 ## Configuración y contrato de la API
 
@@ -60,7 +61,7 @@ El frontend consume el contrato de `daywave-api`:
 
 - `GET {apiBaseUrl}/tracks/today?timezone=...` y `GET {apiBaseUrl}/tracks/YYYY-MM-DD?timezone=...` devuelven `{ data: Track }`. HTTP 404 con `TRACK_NOT_FOUND` indica que la selección aún no se publicó.
 - `GET {apiBaseUrl}/tracks?timezone=...&limit=30&cursor=...` devuelve `{ data: Track[], pagination: { limit, nextCursor } }`. La primera solicitud omite `cursor`. Para cargar más, enviá el `nextCursor` opaco tal como llegó. `null` marca el fin del historial descendente.
-- `Track` requiere `date`, `title`, `artist`, `album`, `releaseYear`, `spotifyTrackId`, `spotifyUrl`, `selectionCriterion` y `createdAt`. `coverUrl` y `description` se pueden omitir.
+- `Track` requiere `date`, `title`, `artist`, `album`, `releaseYear`, `spotifyTrackId`, `spotifyUrl`, `selectionCriterion` y `createdAt`. `coverUrl`, `description` (nota en español) y `descriptionEn` (nota en inglés) se pueden omitir. Sin la nota del idioma activo se muestra la otra con su `lang`; los backends desplegados que no envían `descriptionEn` siguen funcionando.
 - Los errores tienen el formato `{ error: { code, message, requestId? } }`. Los fallos inesperados y las respuestas exitosas malformadas permiten reintentar.
 
 El frontend envía la zona horaria IANA del navegador o `UTC` si falla la detección. La API determina qué publicaciones son visibles y devuelve la fecha que se muestra con cada canción. En el inicio, un cambio de fecha local vuelve a consultar `/tracks/today`, también al regresar a una pestaña oculta. Si la API todavía devuelve una fecha anterior o `TRACK_NOT_FOUND`, el inicio puede reintentar durante los primeros dos minutos del día local.

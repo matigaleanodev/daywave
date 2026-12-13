@@ -1,5 +1,6 @@
 import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
+import { spanishBrowser } from '../testing/languages';
 import { SpotifyListen } from './spotify-listen';
 import { SongPlayback } from './spotify-playback';
 import { SpotifyPlayers, type SpotifyEmbedController } from './spotify-players';
@@ -23,7 +24,12 @@ describe('SpotifyListen', () => {
 
   const render = (uri = 'spotify:track:1234567890123456789012') => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), SongPlayback, { provide: SpotifyPlayers, useValue: players }],
+      providers: [
+        provideRouter([]),
+        SongPlayback,
+        { provide: SpotifyPlayers, useValue: players },
+        spanishBrowser,
+      ],
     });
     const fixture = TestBed.createComponent(SpotifyListen);
     fixture.componentRef.setInput('uri', uri);

@@ -83,48 +83,164 @@ function coverImage(coverUrl) {
   return `${siteUrl}/social-card.png`;
 }
 
-function editionPage(asset, track, method) {
-  if (!asset.ok || typeof track?.descriptionEn !== 'string' || !track.descriptionEn.trim()) {
-    return asset;
+const copy = {
+  es: {
+    lang: 'es-AR',
+    locale: 'es_AR',
+    site: 'Daywave · Una canción compartida cada día',
+    description:
+      'Daywave comparte una canción cada día, con una nota breve para escucharla de otra manera.',
+    history: 'Historial · Daywave',
+    edition: 'Selección del día · Daywave',
+    privacy: 'Política de privacidad · Daywave',
+    terms: 'Términos de uso · Daywave',
+    note: (track) => track.description,
+    cover: (track) => `Portada de ${track.album}, de ${track.artist}`,
+  },
+  en: {
+    lang: 'en',
+    locale: 'en_US',
+    site: 'Daywave · One song shared every day',
+    description: 'Daywave shares one song every day, with a short note to hear it in a new way.',
+    history: 'History · Daywave',
+    edition: 'Song of the day · Daywave',
+    privacy: 'Privacy policy · Daywave',
+    terms: 'Terms of use · Daywave',
+    note: (track) => track.descriptionEn,
+    cover: (track) => `${track.album} album cover by ${track.artist}`,
+  },
+};
+
+const legalPages = {
+  privacidad: { language: 'es', pair: 'privacy', kind: 'privacy' },
+  privacy: { language: 'en', pair: 'privacidad', kind: 'privacy' },
+  terminos: { language: 'es', pair: 'terms', kind: 'terms' },
+  terms: { language: 'en', pair: 'terminos', kind: 'terms' },
+};
+
+/**
+ * Pages with metadata of their own. `/es/...` and `/en/...` fix the language; the same path without
+ * a prefix is the `x-default` the application resolves in the browser.
+ */
+function sitePage(pathname) {
+  const segments = pathname.split('/').filter(Boolean);
+  const legal =
+    segments.length === 1 && Object.hasOwn(legalPages, segments[0])
+      ? legalPages[segments[0]]
+      : undefined;
+  if (legal) {
+    const { language, pair, kind } = legal;
+    return {
+      kind,
+      language,
+      path: `/${segments[0]}`,
+      alternates: { [language]: `/${segments[0]}`, [language === 'es' ? 'en' : 'es']: `/${pair}` },
+    };
   }
+  const language = segments[0] === 'es' || segments[0] === 'en' ? segments.shift() : null;
+  const [first, date, ...extra] = segments;
+  let kind;
+  if (!first) kind = 'home';
+  else if (first === 'history' && !date) kind = 'history';
+  else if (first === 'tracks' && isCalendarDate(date) && !extra.length) kind = 'edition';
+  else return null;
+  const rest = segments.length ? `/${segments.join('/')}` : '';
+  return {
+    kind,
+    language,
+    date: kind === 'edition' ? date : undefined,
+    path: language ? `/${language}${rest}` : rest || '/',
+    alternates: { es: `/es${rest}`, en: `/en${rest}`, 'x-default': rest || '/' },
+  };
+}
+
+function cardFor(page, track) {
+  if (!track) return null;
+  // Sin prefijo se conserva la tarjeta en inglés que comparten las publicaciones de X.
+  const language = page.language ?? 'en';
+  const note = copy[language].note(track);
+  return typeof note === 'string' && note.trim() ? { language, note } : null;
+}
+
+function localizedPage(asset, page, track, method) {
+  if (!asset.ok) return asset;
+  const card = cardFor(page, track);
   const headers = new Headers(asset.headers);
-  // Los validadores del index.html original no describen los metadatos por edición.
+  // Los validadores del index.html original no describen el HTML reescrito.
   for (const header of ['ETag', 'Last-Modified', 'Content-Length']) headers.delete(header);
-  headers.set('Cache-Control', briefCache);
+  if (card) headers.set('Cache-Control', briefCache);
   const response = new Response(asset.body, { status: asset.status, headers });
   if (method === 'HEAD') return response;
 
-  const editionUrl = `${siteUrl}/tracks/${track.date}`;
-  const title = `${track.title} · ${track.artist} (${track.releaseYear})`;
-  const image = coverImage(track.coverUrl);
-  const imageAlt = `${track.album} album cover by ${track.artist}`;
-  const tags = [
-    ['property', 'og:type', 'music.song'],
-    ['property', 'og:url', editionUrl],
-    ['property', 'og:title', title],
-    ['property', 'og:description', track.descriptionEn],
-    ['property', 'og:image', image],
-    ['property', 'og:image:alt', imageAlt],
-    ['name', 'twitter:card', 'player'],
-    ['name', 'twitter:site', '@daywave365'],
-    ['name', 'twitter:title', title],
-    ['name', 'twitter:description', track.descriptionEn],
-    ['name', 'twitter:image', image],
-    ['name', 'twitter:image:alt', imageAlt],
-    ['name', 'twitter:player', `${siteUrl}/player/${track.date}`],
-    ['name', 'twitter:player:width', '1280'],
-    ['name', 'twitter:player:height', '800'],
+  const language = card?.language ?? page.language;
+  const text = language ? copy[language] : null;
+  const url = `${siteUrl}${page.path === '/' ? '/' : page.path}`;
+  const tags = [];
+  if (text) {
+    const title = page.kind === 'home' ? text.site : text[page.kind];
+    tags.push(
+      ['property', 'og:locale', text.locale],
+      ['property', 'og:locale:alternate', copy[language === 'es' ? 'en' : 'es'].locale],
+      ['property', 'og:url', url],
+      ['property', 'og:title', title],
+      ['property', 'og:description', text.description],
+      ['name', 'twitter:title', title],
+      ['name', 'twitter:description', text.description],
+    );
+  }
+  if (card) {
+    const title = `${track.title} · ${track.artist} (${track.releaseYear})`;
+    const image = coverImage(track.coverUrl);
+    const imageAlt = copy[card.language].cover(track);
+    tags.push(
+      ['property', 'og:type', 'music.song'],
+      ['property', 'og:title', title],
+      ['property', 'og:description', card.note],
+      ['property', 'og:image', image],
+      ['property', 'og:image:alt', imageAlt],
+      ['name', 'twitter:card', 'player'],
+      ['name', 'twitter:site', '@daywave365'],
+      ['name', 'twitter:title', title],
+      ['name', 'twitter:description', card.note],
+      ['name', 'twitter:image', image],
+      ['name', 'twitter:image:alt', imageAlt],
+      ['name', 'twitter:player', `${siteUrl}/player/${track.date}`],
+      ['name', 'twitter:player:width', '1280'],
+      ['name', 'twitter:player:height', '800'],
+    );
+  }
+  const unique = new Map(tags.map(([attribute, key, value]) => [key, [attribute, key, value]]));
+  const links = [
+    `<link rel="canonical" href="${escapeHtml(url)}">`,
+    ...Object.entries(page.alternates).map(
+      ([hreflang, path]) =>
+        `<link rel="alternate" hreflang="${hreflang}" href="${escapeHtml(siteUrl + path)}">`,
+    ),
   ];
-  const markup = tags
-    .map(([attribute, key, value]) => `<meta ${attribute}="${key}" content="${escapeHtml(value)}">`)
-    .join('');
+  const markup =
+    [...unique.values()]
+      .map(
+        ([attribute, key, value]) => `<meta ${attribute}="${key}" content="${escapeHtml(value)}">`,
+      )
+      .join('') + links.join('');
   const oldTags = [
-    ...tags.map(([attribute, key]) => `meta[${attribute}="${key}"]`),
-    ...['type', 'width', 'height'].map((key) => `meta[property="og:image:${key}"]`),
+    ...[...unique.values()].map(([attribute, key]) => `meta[${attribute}="${key}"]`),
+    'link[rel="canonical"]',
+    'link[rel="alternate"][hreflang]',
   ];
+  if (card)
+    oldTags.push(...['type', 'width', 'height'].map((key) => `meta[property="og:image:${key}"]`));
   const rewriter = new HTMLRewriter();
-  for (const selector of oldTags) {
-    rewriter.on(selector, { element: (tag) => tag.remove() });
+  for (const selector of oldTags) rewriter.on(selector, { element: (tag) => tag.remove() });
+  if (text) {
+    const title = page.kind === 'home' ? text.site : text[page.kind];
+    if (page.language) {
+      rewriter.on('html', { element: (html) => html.setAttribute('lang', text.lang) });
+      rewriter.on('title', { element: (element) => element.setInnerContent(title) });
+      rewriter.on('meta[name="description"]', {
+        element: (element) => element.setAttribute('content', text.description),
+      });
+    }
   }
   return rewriter
     .on('head', { element: (head) => head.append(markup, { html: true }) })
@@ -172,9 +288,12 @@ export default {
     // Lo que no resuelven los assets conserva el fallback de Angular para rutas sin extensión.
     if (/\.[^/]*$/.test(pathname)) return notFound(method);
     const asset = env.ASSETS.fetch(new URL('/', request.url), { method });
-    const date = /^\/tracks\/([^/]+)\/?$/.exec(pathname)?.[1];
-    if (!isCalendarDate(date)) return asset;
-    const [page, track] = await Promise.all([asset, publishedTrack(date)]);
-    return editionPage(page, track, method);
+    const page = sitePage(pathname);
+    if (!page) return asset;
+    const [html, track] = await Promise.all([
+      asset,
+      page.date ? publishedTrack(page.date) : Promise.resolve(null),
+    ]);
+    return localizedPage(html, page, track, method);
   },
 };

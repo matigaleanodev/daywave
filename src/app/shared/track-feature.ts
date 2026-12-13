@@ -1,6 +1,6 @@
-import { DatePipe, UpperCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { environment } from '../../environments/environment';
+import { I18n, type Language } from '../core/i18n/i18n';
 import type { Track } from '../core/track';
 import { AlbumCover } from './album-cover';
 import { RecordSleeve } from './record-sleeve';
@@ -13,7 +13,7 @@ const millisecondsPerDay = 86_400_000;
 
 @Component({
   selector: 'app-track-feature',
-  imports: [DatePipe, UpperCasePipe, AlbumCover, RecordSleeve, SpotifyAttribution, SpotifyListen],
+  imports: [AlbumCover, RecordSleeve, SpotifyAttribution, SpotifyListen],
   providers: [SongPlayback],
   templateUrl: './track-feature.html',
   styleUrl: './track-feature.scss',
@@ -22,6 +22,8 @@ const millisecondsPerDay = 86_400_000;
 export class TrackFeature {
   readonly track = input.required<Track>();
   protected readonly fixtures = environment.fixtures;
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   protected readonly playback = inject(SongPlayback);
   protected readonly folio = computed(() => {
     const date = this.track().date;
@@ -32,8 +34,38 @@ export class TrackFeature {
   protected readonly trackUri = computed(
     () => `spotify:track:${new URL(this.track().spotifyUrl).pathname.split('/')[2]}`,
   );
+  /**
+   * The note in the interface language, or the other one when it has no translation. Nothing is
+   * translated here: a note only exists in the languages the API sends.
+   */
+  protected readonly note = computed((): { text: string; language: Language } | null => {
+    const { description, descriptionEn } = this.track();
+    const notes: Record<Language, string | undefined> = {
+      es: description?.trim(),
+      en: descriptionEn?.trim(),
+    };
+    const preferred = this.i18n.language();
+    const fallback: Language = preferred === 'es' ? 'en' : 'es';
+    const language = notes[preferred] ? preferred : notes[fallback] ? fallback : null;
+    return language ? { text: notes[language]!, language } : null;
+  });
+  /** The note's language when it differs from the interface, so assistive tech reads it right. */
+  protected readonly noteLanguage = computed(() => {
+    const language = this.note()?.language;
+    return language && language !== this.i18n.language() ? language : null;
+  });
+  protected readonly date = computed(() => this.i18n.formatDate(this.track().date));
+  protected readonly sleeveLabel = computed(() => {
+    const folio = this.folio();
+    return (
+      'DAYWAVE · ' +
+      (folio ? this.t().edition.sleeveEdition(folio) : '') +
+      this.date().toLocaleUpperCase(this.t().locale) +
+      ' · '
+    );
+  });
   protected readonly paragraphs = computed(() => {
-    const note = this.track().description?.trim();
+    const note = this.note()?.text;
     return note
       ? note
           .split(/\r?\n[^\S\r\n]*\r?\n+/)

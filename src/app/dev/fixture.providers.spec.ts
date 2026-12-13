@@ -4,7 +4,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { fixtureProviders as defaultProviders } from '../core/fixture.providers';
-import { parseTrackListResponse, parseTrackResponse } from '../core/track';
+import {
+  parseExtraListResponse,
+  parseExtraResponse,
+  parseTrackListResponse,
+  parseTrackResponse,
+} from '../core/track';
 import { fixtureProviders } from './fixture.providers';
 
 describe('Fixture HTTP responses', () => {
@@ -82,6 +87,44 @@ describe('Fixture HTTP responses', () => {
     await expect(firstValueFrom(http.get('/api/tracks/today'))).rejects.toMatchObject({
       status: 500,
       error: { error: { code: 'INTERNAL_ERROR' } },
+    });
+  });
+
+  it('serves valid special editions that share a date with a daily edition', async () => {
+    const list = parseExtraListResponse(await firstValueFrom(http.get('/api/extras')), true);
+    expect(list.pagination).toEqual({ limit: 100, nextCursor: null });
+    expect(list.data.length).toBeGreaterThan(1);
+    const [first] = list.data;
+    const detail = parseExtraResponse(
+      await firstValueFrom(http.get('/api/extras/' + first!.date + '/' + first!.id)),
+      true,
+    );
+    expect(detail.data).toEqual(first);
+    const tracks = parseTrackListResponse(await firstValueFrom(http.get('/api/tracks')), true);
+    expect(tracks.data.some((track) => track.date === first!.date)).toBe(true);
+    expect(tracks.data.some((track) => 'publishAt' in track)).toBe(false);
+  });
+
+  it('simulates special editions that are missing, failing or not served yet', async () => {
+    await expect(
+      firstValueFrom(http.get('/api/extras/2027-02-03/ext_unknown')),
+    ).rejects.toMatchObject({ status: 404, error: { error: { code: 'EXTRA_NOT_FOUND' } } });
+    await expect(firstValueFrom(http.get('/api/extras/2027-02-30/ext_1'))).rejects.toMatchObject({
+      status: 400,
+      error: { error: { code: 'INVALID_DATE' } },
+    });
+    location.search = '?fixture=no-extras';
+    await expect(firstValueFrom(http.get('/api/extras'))).rejects.toMatchObject({
+      status: 404,
+      error: { error: { code: 'ROUTE_NOT_FOUND' } },
+    });
+    location.search = '?fixture=extras-error';
+    await expect(firstValueFrom(http.get('/api/extras'))).rejects.toMatchObject({ status: 500 });
+    await expect(firstValueFrom(http.get('/api/tracks'))).resolves.toBeTruthy();
+    location.search = '?fixture=empty';
+    await expect(firstValueFrom(http.get('/api/extras'))).resolves.toEqual({
+      data: [],
+      pagination: { limit: 100, nextCursor: null },
     });
   });
 });

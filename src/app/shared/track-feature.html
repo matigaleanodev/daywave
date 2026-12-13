@@ -14,7 +14,9 @@
         >
       }
       <div class="dateline edition-caps enter-fade [--enter-delay:80ms]">
-        <span class="block text-edition-accent">{{ text.edition.daily }}</span>
+        <span class="block text-edition-accent">{{
+          extra() ? text.edition.extra : text.edition.daily
+        }}</span>
         <time class="text-muted" [attr.datetime]="song.date">{{ date() }}</time>
       </div>
     </div>
@@ -65,7 +67,7 @@
       {{ song.album }}, {{ song.releaseYear }}
     </p>
   </div>
-  @let coverNumber = folio() ?? song.date.slice(0, 4);
+  @let coverNumber = folio() ?? (extra() ? text.edition.extraMark : song.date.slice(0, 4));
   <app-record-sleeve
     class="edition-art"
     [number]="coverNumber"
@@ -76,6 +78,7 @@
       class="edition-jacket"
       [src]="song.coverUrl"
       [date]="song.date"
+      [extraId]="extra()?.id"
       [album]="song.album"
       [priority]="true"
       [editionLabel]="coverNumber"

@@ -9,8 +9,16 @@ import type { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import type { EnvironmentProviders } from '@angular/core';
 import { delay, mergeMap, of, throwError, timer } from 'rxjs';
-import { isPublicationDate } from '../core/track';
-import type { ErrorResponse, Track, TrackListResponse, TrackResponse } from '../core/track';
+import { isExtraId, isPublicationDate } from '../core/track';
+import type {
+  ErrorResponse,
+  Extra,
+  ExtraListResponse,
+  ExtraResponse,
+  Track,
+  TrackListResponse,
+  TrackResponse,
+} from '../core/track';
 
 /** Synthetic editions that cover long, accented and non-Latin text in both languages. */
 const fixtureVariants: readonly Partial<Track>[] = [
@@ -54,6 +62,54 @@ const fixtureTracks: readonly Track[] = Array.from({ length: 35 }, (_, index) =>
   };
 });
 
+/**
+ * Synthetic special editions, as the API returns them: already visible and newest first. Two share
+ * a date with a daily edition; the one on 2027-01-03 appears only after loading more history.
+ */
+export const fixtureExtras: readonly Extra[] = [
+  {
+    date: '2027-02-03',
+    id: 'ext_fixture2',
+    publishAt: '2027-02-03T21:30:00.000Z',
+    title: 'Edición extraordinaria con un título largo para revisar cortes de línea',
+    artist: 'Conjunto Ficticio',
+    album: 'Archivo especial',
+    releaseYear: 1985,
+    spotifyTrackId: 'fixture-extra-2',
+    spotifyUrl: 'https://open.spotify.com/track/fixture-extra-2',
+    description: 'Segunda extraordinaria ficticia del mismo día, sin portada.',
+    descriptionEn: 'Second fictional special edition of the same day, without a cover.',
+  },
+  {
+    date: '2027-02-03',
+    id: 'ext_fixture1',
+    publishAt: '2027-02-03T15:00:00.000Z',
+    title: 'Canción extraordinaria',
+    artist: 'Artista invitada',
+    album: 'Sesión especial',
+    releaseYear: 1977,
+    spotifyTrackId: 'fixture-extra-1',
+    spotifyUrl: 'https://open.spotify.com/track/fixture-extra-1',
+    coverUrl: '/fixtures/cover.svg',
+    description: 'Una extraordinaria ficticia para revisar la vista.\n\nTiene dos párrafos.',
+    descriptionEn: 'A fictional special edition to review the view.\n\nIt has two paragraphs.',
+  },
+  {
+    date: '2027-01-03',
+    id: 'ext_fixture0',
+    publishAt: '2027-01-03T12:00:00.000Z',
+    title: 'Ñandú extraordinario',
+    artist: 'Café Señal',
+    album: 'Él/Ella',
+    releaseYear: 2001,
+    spotifyTrackId: 'fixture-extra-0',
+    spotifyUrl: 'https://open.spotify.com/track/fixture-extra-0',
+    coverUrl: '/fixtures/cover-unavailable.svg',
+    description: 'Aparece al cargar más historial.',
+    descriptionEn: 'It shows up after loading more history.',
+  },
+];
+
 function fixtureError(status: number, code: ErrorResponse['error']['code'], message: string) {
   const error: ErrorResponse = { error: { code, message, requestId: 'local-fixtures' } };
   return timer(350).pipe(
@@ -61,7 +117,9 @@ function fixtureError(status: number, code: ErrorResponse['error']['code'], mess
   );
 }
 
-function fixtureResponse(body: TrackResponse | TrackListResponse) {
+function fixtureResponse(
+  body: TrackResponse | TrackListResponse | ExtraResponse | ExtraListResponse,
+) {
   return of(new HttpResponse({ body })).pipe(delay(350));
 }
 
@@ -79,12 +137,37 @@ function decodeCursor(cursor: string): string | null {
   }
 }
 
+/**
+ * `/api/extras` and `/api/extras/:date/:id`. `?fixture=no-extras` answers like an API that does not
+ * serve special editions yet; `?fixture=extras-error` fails only these routes.
+ */
+function extrasResponse(url: string, scenario: string | null) {
+  if (scenario === 'error' || scenario === 'extras-error') {
+    return fixtureError(500, 'INTERNAL_ERROR', 'Fixture server error');
+  }
+  if (scenario === 'no-extras') return fixtureError(404, 'ROUTE_NOT_FOUND', 'Route not found');
+  const extras = scenario === 'empty' ? [] : fixtureExtras;
+  const [date, id] = url.slice('/api/extras/'.length).split('/');
+  if (date === undefined || url === '/api/extras') {
+    return fixtureResponse({ data: extras, pagination: { limit: 100, nextCursor: null } });
+  }
+  if (!isPublicationDate(date)) return fixtureError(400, 'INVALID_DATE', 'Invalid date');
+  if (!isExtraId(id)) return fixtureError(400, 'INVALID_EXTRA_ID', 'Invalid special edition');
+  const extra = extras.find((item) => item.date === date && item.id === id);
+  return extra
+    ? fixtureResponse({ data: extra })
+    : fixtureError(404, 'EXTRA_NOT_FOUND', 'No special edition published with this key');
+}
+
 const fixtureInterceptor: HttpInterceptorFn = (request, next) => {
+  const scenario = new URLSearchParams(inject(DOCUMENT).location.search).get('fixture');
+  if (request.method === 'GET' && /^\/api\/extras(?:\/[^/]+\/[^/]+)?$/.test(request.url)) {
+    return extrasResponse(request.url, scenario);
+  }
   if (request.method !== 'GET' || !/^\/api\/tracks(?:\/[^/]+)?$/.test(request.url)) {
     return next(request);
   }
 
-  const scenario = new URLSearchParams(inject(DOCUMENT).location.search).get('fixture');
   if (scenario === 'error') return fixtureError(500, 'INTERNAL_ERROR', 'Fixture server error');
 
   const tracks = scenario === 'empty' ? [] : fixtureTracks;

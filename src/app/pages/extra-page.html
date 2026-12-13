@@ -1,0 +1,101 @@
+@let result = state();
+@let text = t();
+@if (
+  result.status === 'loading' ||
+  (result.status === 'ready' && result.data) ||
+  (fromHistory && (result.status === 'error' || result.status === 'retrying'))
+) {
+  <div class="edition-back">
+    <a
+      class="inline-flex min-h-11 items-center gap-2"
+      [routerLink]="historyUrl()"
+      [info]="fromHistory ? historyReturn : undefined"
+      [scroll]="fromHistory ? 'manual' : undefined"
+    >
+      <svg
+        class="size-[1.125rem] shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M19 12H5m6 6-6-6 6-6" />
+      </svg>
+      {{ fromHistory ? text.common.backToHistory : text.common.goToHistory }}
+    </a>
+  </div>
+}
+
+@if (result.status === 'loading') {
+  <section class="edition-rule edition-feature edition-loading" aria-labelledby="loading-title">
+    <div class="edition-copy">
+      <h1 id="loading-title" class="sr-only">{{ text.extra.heading }}</h1>
+      <p class="edition-prose m-0 text-[.9375rem]/[1.5] text-muted" role="status">
+        {{ text.extra.loading }}
+      </p>
+      <div class="mt-3 space-y-3" aria-hidden="true">
+        <div class="h-[clamp(2.5rem,7vw,5rem)] w-full max-w-[30rem] rounded-art bg-surface"></div>
+        <div class="h-[1.1rem] w-[65%] max-w-48 rounded-art bg-surface"></div>
+        <div class="h-[1.1rem] w-[65%] max-w-48 rounded-art bg-surface"></div>
+      </div>
+    </div>
+    <div class="edition-art" aria-hidden="true">
+      <div class="edition-jacket aspect-square bg-surface"></div>
+    </div>
+  </section>
+} @else if (result.status === 'error' || result.status === 'retrying') {
+  @let pending = result.status === 'retrying';
+  <section class="edition-rule max-w-[60rem]">
+    <h1 #stateHeading class="edition-title" tabindex="-1">{{ text.extra.loadError }}</h1>
+    <p class="edition-prose m-0 text-[.9375rem]/[1.5] font-[650] text-error" role="alert">
+      @if (!pending) {
+        <span class="sr-only">{{ text.extra.loadError }}. </span>{{ text.common.tryAgain }}
+      }
+    </p>
+    <p class="edition-prose m-0 text-[.9375rem]/[1.5] text-muted" role="status">
+      {{ pending ? text.extra.loading : '' }}
+    </p>
+    <button
+      class="edition-action mt-4"
+      type="button"
+      [attr.aria-disabled]="pending ? 'true' : null"
+      (click)="retry()"
+    >
+      {{ pending ? text.common.retrying : text.common.retry }}
+    </button>
+  </section>
+} @else if (result.status === 'ready' && result.data) {
+  <app-track-feature #edition [track]="result.data" />
+} @else {
+  <section class="edition-rule max-w-[60rem]">
+    <h1 #stateHeading class="edition-title" tabindex="-1">
+      {{ result.status === 'invalid' ? text.extra.invalid : text.extra.notFound }}
+    </h1>
+    <p class="edition-prose m-0 max-w-[57ch] text-[.9375rem]/[1.5] text-muted">
+      {{ result.status === 'invalid' ? text.extra.invalidHelp : text.extra.notFoundHelp }}
+    </p>
+    <a
+      class="edition-link mt-4 inline-flex min-h-11 items-center gap-2 underline-offset-[.2em]"
+      [routerLink]="historyUrl()"
+      [info]="fromHistory ? historyReturn : undefined"
+      [scroll]="fromHistory ? 'manual' : undefined"
+    >
+      {{ fromHistory ? text.common.backToHistory : text.common.goToHistory }}
+      <svg
+        class="size-[1.125rem] shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m9 5 7 7-7 7" />
+      </svg>
+    </a>
+  </section>
+}

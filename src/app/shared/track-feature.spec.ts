@@ -3,6 +3,8 @@ import { environment } from '../../environments/environment';
 import { SongPlayback } from './spotify-playback';
 import { TrackFeature } from './track-feature';
 import { spanishBrowser } from '../testing/languages';
+import { sampleExtra } from '../testing/sample-track';
+import { BROWSER_LANGUAGES } from '../core/i18n/i18n';
 
 beforeEach(() => TestBed.configureTestingModule({ providers: [spanishBrowser] }));
 
@@ -105,5 +107,39 @@ describe('TrackFeature Spotify attribution', () => {
     const element = render('');
     expect(element.querySelector('app-spotify-attribution')).toBeNull();
     expect(element.querySelector('article')?.classList).not.toContain('edition-with-attribution');
+  });
+});
+
+describe('TrackFeature special edition', () => {
+  function renderExtra(): HTMLElement {
+    const fixture = TestBed.createComponent(TrackFeature);
+    fixture.componentRef.setInput('track', sampleExtra);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('shows no edition number and names the special edition', () => {
+    const element = renderExtra();
+    expect(element.querySelector('.edition-folio')).toBeNull();
+    expect(element.querySelector('.dateline')?.textContent).toContain('Edición extraordinaria');
+    expect(element.querySelector('.dateline')?.textContent).not.toContain('Edición diaria');
+    expect(element.querySelector('time')?.getAttribute('datetime')).toBe(sampleExtra.date);
+    const record = element.querySelector('.record')!;
+    expect(record.textContent).toContain('DAYWAVE · EDICIÓN EXTRAORDINARIA · 1 DE ENERO DE 2027');
+    expect(record.textContent).not.toMatch(/EDICIÓN \d{3}/);
+    expect(record.textContent).toContain('EXTRA');
+    expect(element.querySelector('.editorial-note')?.textContent).toContain(
+      sampleExtra.description,
+    );
+  });
+
+  it('shows the English note and label in English', () => {
+    TestBed.overrideProvider(BROWSER_LANGUAGES, { useValue: ['en-US', 'en'] });
+    const element = renderExtra();
+    expect(element.querySelector('.dateline')?.textContent).toContain('Special edition');
+    expect(element.querySelector('.editorial-note')?.textContent).toContain(
+      sampleExtra.descriptionEn,
+    );
+    expect(element.querySelector('.record')?.textContent).toContain('SPECIAL EDITION');
   });
 });

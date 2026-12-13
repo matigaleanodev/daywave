@@ -68,6 +68,11 @@ describe('Public pages', () => {
     harness = await RouterTestingHarness.create();
   });
   afterEach(() => {
+    // The history also reads the special editions; specs that do not look at them get none.
+    for (const request of http.match((req) => req.url.endsWith('/extras'))) {
+      if (!request.cancelled)
+        request.flush({ data: [], pagination: { limit: 100, nextCursor: null } });
+    }
     Object.assign(environment, defaultEnvironment);
     vi.useRealTimers();
     vi.restoreAllMocks();

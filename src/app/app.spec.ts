@@ -72,6 +72,13 @@ describe('Bilingual shell', () => {
     await settle();
   };
 
+  /** The history also asks for the special editions; these specs have none. */
+  function flushExtras(data: readonly unknown[] = []): void {
+    http
+      .expectOne((req) => req.url.endsWith('/extras'))
+      .flush({ data, pagination: { limit: 100, nextCursor: null } });
+  }
+
   afterEach(() => {
     http.verify();
     localStorage.clear();
@@ -86,6 +93,7 @@ describe('Bilingual shell', () => {
         data: [sampleTrack],
         pagination: { limit: 30, nextCursor: null },
       });
+    flushExtras();
     await settle();
 
     expect(heading()).toBe('History');
@@ -157,6 +165,7 @@ describe('Bilingual shell', () => {
     http
       .expectOne((req) => req.url.endsWith('/tracks'))
       .flush({ data: [later, sampleTrack], pagination: { limit: 30, nextCursor: null } });
+    flushExtras();
     await settle();
     query<HTMLAnchorElement>('main a[href="/es/tracks/2027-01-02"]')?.click();
     await settle();
@@ -172,7 +181,7 @@ describe('Bilingual shell', () => {
     await settle();
     expect(router.url).toBe('/en/history');
     expect(heading()).toBe('History');
-    http.expectNone((req) => req.url.endsWith('/tracks'));
+    http.expectNone((req) => req.url.endsWith('/tracks') || req.url.includes('/extras'));
     expect(query('main a[href="/en/tracks/2027-01-02"]')).toBeTruthy();
   });
 
@@ -236,6 +245,7 @@ describe('Bilingual shell', () => {
         data: [],
         pagination: { limit: 30, nextCursor: null },
       });
+    flushExtras();
     await settle();
     const links = () =>
       Array.from(element().querySelectorAll<HTMLAnchorElement>('footer .social-link'));

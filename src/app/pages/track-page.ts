@@ -61,7 +61,7 @@ export class TrackPage {
   protected readonly announcement = this.publicationAnnouncement.asReadonly();
   protected readonly historyReturn = inject(HistoryReturn);
   protected readonly fromHistory = this.historyReturn.record(
-    this.route.snapshot.paramMap.get('date') ?? '',
+    '/tracks/' + (this.route.snapshot.paramMap.get('date') ?? ''),
   );
   /** Keeps the way back in the language chosen on this page. */
   protected readonly historyUrl = computed(() =>

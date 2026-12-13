@@ -8,6 +8,7 @@ export interface Track {
   readonly spotifyUrl: string;
   readonly selectionCriterion: string;
   readonly createdAt: string;
+  /** Sent by older API versions only; otherwise the Worker resolves the cover on demand. */
   readonly coverUrl?: string;
   /** Editorial note in Spanish. */
   readonly description?: string;

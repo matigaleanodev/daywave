@@ -4,6 +4,7 @@ export const es = {
     today: 'La canción del día · Daywave',
     history: 'Historial · Daywave',
     edition: 'Selección del día · Daywave',
+    extra: 'Edición extraordinaria · Daywave',
     privacy: 'Política de privacidad · Daywave',
     terms: 'Términos de uso · Daywave',
     notFound: 'Página no encontrada · Daywave',
@@ -57,11 +58,25 @@ export const es = {
   edition: {
     folio: 'Edición ',
     daily: 'Edición diaria',
+    extra: 'Edición extraordinaria',
+    extraMark: 'EXTRA',
+    sleeveExtra: 'EDICIÓN EXTRAORDINARIA · ',
     listen: 'Escuchar en Spotify',
     subject: (title: string, artist: string) => `${title}, de ${artist}`,
     sleeveEdition: (folio: string) => `EDICIÓN ${folio} · `,
     whyThisSong: 'Por qué esta canción',
     launchSleeve: 'DAYWAVE · EDICIÓN 001 · 1 DE ENERO DE 2027 · ',
+  },
+  extra: {
+    heading: 'Edición extraordinaria',
+    loading: 'Cargando la edición extraordinaria…',
+    loadError: 'No pudimos cargar la edición extraordinaria',
+    invalid: 'La dirección no es válida',
+    invalidHelp:
+      'Revisá la dirección: una edición extraordinaria lleva su fecha y su identificador.',
+    notFound: 'No encontramos esta edición extraordinaria',
+    notFoundHelp:
+      'Puede que todavía no esté publicada. Las ediciones publicadas están en el historial.',
   },
   cover: {
     alt: (album: string) => `Portada de ${album}`,
@@ -93,6 +108,7 @@ export const es = {
     added: (count: number) =>
       count === 1 ? 'Se agregó 1 canción.' : `Se agregaron ${count} canciones.`,
     end: 'Llegaste al final del historial.',
+    extrasError: 'No pudimos cargar las ediciones extraordinarias.',
     playlistLink: (year: string) => `Playlist ${year} en Spotify`,
     playlistSubject: (year: string) => `playlist ${year}`,
     playlistDelay: 'Las canciones pueden tardar en aparecer en Spotify.',

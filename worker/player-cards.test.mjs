@@ -358,3 +358,67 @@ test('inherited object keys are not legal pages', async () => {
     assert.deepEqual(links(document), {}, path);
   }
 });
+
+const extraId = 'ext_concert00000';
+const extra = { ...track, id: extraId, publishAt: `${date}T18:00:00.000Z` };
+function mockExtra(day, status, body, id = extraId) {
+  upstream.set(`${config.apiBaseUrl}/extras/${day}/${id}`, Response.json(body, { status }));
+}
+
+test('a special edition address gets its own card with Daywave art and its own player', async () => {
+  mockExtra(date, 200, { data: extra });
+  const response = await request(`/en/extras/${date}/${extraId}`);
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+  const { document } = new JSDOM(await response.text()).window;
+  assert.equal(document.title, 'Special edition · Daywave');
+  assert.equal(meta(document, 'twitter:card'), 'player');
+  assert.equal(meta(document, 'og:description'), track.descriptionEn);
+  assert.equal(meta(document, 'og:image'), `${site}/social-card.png`);
+  assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
+  assert.equal(meta(document, 'twitter:player'), `${site}/player/extras/${date}/${extraId}`);
+  assert.deepEqual(links(document), {
+    canonical: `${site}/en/extras/${date}/${extraId}`,
+    es: `${site}/es/extras/${date}/${extraId}`,
+    en: `${site}/en/extras/${date}/${extraId}`,
+    'x-default': `${site}/extras/${date}/${extraId}`,
+  });
+
+  mockExtra(date, 200, { data: extra });
+  const spanish = new JSDOM(await (await request(`/es/extras/${date}/${extraId}`)).text()).window
+    .document;
+  assert.equal(spanish.title, 'Edición extraordinaria · Daywave');
+  assert.equal(meta(spanish, 'og:description'), track.description);
+
+  mockExtra(date, 200, { data: extra });
+  const player = await request(`/player/extras/${date}/${extraId}`);
+  assert.equal(player.status, 200);
+  const iframe = new JSDOM(await player.text()).window.document.querySelector('iframe');
+  assert.equal(
+    iframe.src,
+    `https://open.spotify.com/embed/track/${track.spotifyTrackId}?utm_source=generator`,
+  );
+});
+
+test('a special edition that is not public or answers for another one stays generic', async () => {
+  mockExtra(date, 404, { error: { code: 'EXTRA_NOT_FOUND', message: 'x' } });
+  let body = await (await request(`/extras/${date}/${extraId}`)).text();
+  assert.doesNotMatch(body, /twitter:player|We picked it/);
+  assert.match(body, /summary_large_image/);
+
+  mockExtra(date, 200, { data: { ...extra, id: 'ext_other0000000' } });
+  body = await (await request(`/extras/${date}/${extraId}`)).text();
+  assert.doesNotMatch(body, /twitter:player/);
+
+  mockExtra(date, 404, { error: { code: 'EXTRA_NOT_FOUND', message: 'x' } });
+  assert.equal((await request(`/player/extras/${date}/${extraId}`)).status, 404);
+  for (const path of [`/player/extras/${date}/_bad`, `/player/extras/2027-02-30/${extraId}`]) {
+    assert.equal((await request(path)).status, 404, path);
+  }
+});
+
+test('invalid special edition addresses are left to the application', async () => {
+  for (const path of [`/extras/${date}`, `/extras/${date}/_bad`, `/en/extras/2027-02-30/x`]) {
+    const response = await request(path);
+    assert.equal(response.headers.get('etag'), '"generic"', path);
+  }
+});

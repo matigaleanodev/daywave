@@ -34,6 +34,22 @@ describe('coverSources', () => {
   });
 });
 
+describe('coverSources for special editions', () => {
+  it('uses the special edition route, never the daily route of the same date', () => {
+    expect(coverSources(undefined, '2027-01-05', true, 'ext_000000000001')).toEqual([
+      '/covers/extras/2027-01-05/ext_000000000001',
+    ]);
+    expect(
+      coverSources('https://example.com/a.jpg', '2027-01-05', true, 'ext_000000000001'),
+    ).toEqual(['https://example.com/a.jpg', '/covers/extras/2027-01-05/ext_000000000001']);
+  });
+
+  it('builds no route from an unsafe identifier, so the fallback stays', () => {
+    expect(coverSources(undefined, '2027-01-05', true, '../../tracks')).toEqual([]);
+    expect(coverSources(undefined, '2027-01-05', true, '')).toEqual([]);
+  });
+});
+
 describe('AlbumCover', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [spanishBrowser, resolver] }));
 

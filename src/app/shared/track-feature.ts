@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { I18n, type Language } from '../core/i18n/i18n';
-import type { Track } from '../core/track';
+import { type Edition, isExtra } from '../core/track';
 import { AlbumCover } from './album-cover';
 import { RecordSleeve } from './record-sleeve';
 import { SpotifyListen } from './spotify-listen';
@@ -20,14 +20,19 @@ const millisecondsPerDay = 86_400_000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TrackFeature {
-  readonly track = input.required<Track>();
+  /** A daily edition or a special one; a special edition has no number. */
+  readonly track = input.required<Edition>();
   protected readonly fixtures = environment.fixtures;
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly playback = inject(SongPlayback);
+  protected readonly extra = computed(() => {
+    const edition = this.track();
+    return isExtra(edition) ? edition : null;
+  });
   protected readonly folio = computed(() => {
     const date = this.track().date;
-    if (!date.startsWith('2027-')) return null;
+    if (this.extra() || !date.startsWith('2027-')) return null;
     return String((Date.parse(date) - editionStart) / millisecondsPerDay + 1).padStart(3, '0');
   });
   /** Taken from the validated Spotify link, so the player and the link always match. */
@@ -57,9 +62,10 @@ export class TrackFeature {
   protected readonly date = computed(() => this.i18n.formatDate(this.track().date));
   protected readonly sleeveLabel = computed(() => {
     const folio = this.folio();
+    const text = this.t().edition;
     return (
       'DAYWAVE · ' +
-      (folio ? this.t().edition.sleeveEdition(folio) : '') +
+      (this.extra() ? text.sleeveExtra : folio ? text.sleeveEdition(folio) : '') +
       this.date().toLocaleUpperCase(this.t().locale) +
       ' · '
     );

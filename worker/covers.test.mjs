@@ -642,3 +642,40 @@ test('a late 401 reuses the replacement token fetched by another lookup', async 
   assert.equal((await pending).kind, 'redirect');
   assert.equal(spotifyCalls().filter(({ url }) => url === tokenUrl).length, 2);
 });
+
+test('a special edition resolves only through its own date and identifier', async () => {
+  const extraId = 'ext_concert00000';
+  const lookups = [];
+  const special = resolver({
+    findEdition: async (...args) => {
+      lookups.push(args);
+      return args.length === 2 ? published(otherId) : { status: 'missing' };
+    },
+  });
+  respond(tokenUrl, Response.json(tokenBody()));
+  respond(trackUrl(otherId), Response.json(spotifyTrack(otherId)));
+  assert.equal((await special.resolve(date, env, extraId)).kind, 'redirect');
+  // The daily route never asks for a special edition, even when one exists on the same date.
+  assert.deepEqual(await special.resolve(date, env), { kind: 'not-found' });
+  assert.deepEqual(lookups, [[date, extraId], [date]]);
+});
+
+test('an invalid special edition identifier is rejected before any request', async () => {
+  let looked = false;
+  const special = resolver({
+    findEdition: async () => {
+      looked = true;
+      return published();
+    },
+  });
+  for (const value of ['', '_x', '../x', 'a/b', 'a'.repeat(101), 'ext x', null, 1]) {
+    assert.deepEqual(await special.resolve(date, env, value), { kind: 'not-found' }, value);
+  }
+  assert.equal(looked, false);
+  assert.deepEqual(calls, []);
+});
+
+test('a special edition keeps the covers disabled without credentials', async () => {
+  assert.deepEqual(await resolver().resolve(date, {}, 'ext_concert00000'), { kind: 'unavailable' });
+  assert.deepEqual(calls, []);
+});

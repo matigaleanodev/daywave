@@ -3,7 +3,9 @@
 @let initialLoading = result.status === 'loading' && result.nextCursor === null;
 @let initialError = result.status === 'error' && result.nextCursor === null;
 @let retrying = initialLoading && retryingInitial();
-@let empty = result.status === 'ready' && !result.tracks.length && result.nextCursor === null;
+@let entries = rows();
+@let extrasState = extras();
+@let empty = result.status === 'ready' && !entries.length && result.nextCursor === null;
 @let showPagination =
   !!result.tracks.length || result.nextCursor !== null || result.addedCount !== null;
 
@@ -72,6 +74,17 @@
     </a>
   }
 
+  @if (extrasState.status === 'error' && !initialError && !retrying && !initialLoading) {
+    <div class="mt-4">
+      <p class="edition-prose m-0 font-[650] text-error" role="alert">
+        {{ text.history.extrasError }}
+      </p>
+      <button class="edition-action mt-2" type="button" (click)="retryExtras()">
+        {{ text.common.retry }}
+      </button>
+    </div>
+  }
+
   @for (month of months(); track month.key) {
     <section class="mt-8" [attr.aria-labelledby]="'month-' + month.key">
       <h2
@@ -86,20 +99,24 @@
         </span>
       </h2>
       <ul class="m-0 list-none p-0" role="list">
-        @for (track of month.tracks; track track.date) {
+        @for (row of month.rows; track row.path) {
+          @let extra = row.kind === 'extra';
           <li class="border-t border-rule last:border-b">
             <a
               class="group grid min-h-14 grid-cols-[1.75rem_2.5rem_minmax(0,1fr)_1.125rem] items-center gap-2 px-1 py-2 no-underline hover:bg-hover-surface active:bg-hover-surface motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out edition:grid-cols-[2.5rem_2.75rem_minmax(0,1fr)_1.125rem] edition:gap-4 edition:px-3"
-              [id]="'date-' + track.date"
-              [routerLink]="i18n.link('/tracks/' + track.date)"
-              [info]="result"
+              [id]="row.anchor"
+              [attr.data-day]="row.date"
+              [routerLink]="i18n.link(row.path)"
+              [info]="snapshot()"
             >
               <time
                 class="font-editorial text-[1.45rem]/none font-[520] text-edition-accent tabular-nums"
-                [attr.datetime]="track.date"
+                [attr.datetime]="row.date"
               >
-                <span class="sr-only">{{ dateLabel(track.date) }}</span>
-                <span aria-hidden="true">{{ track.date.slice(-2) }}</span>
+                <span class="sr-only"
+                  >{{ dateLabel(row.date) }}{{ extra ? ', ' + text.edition.extra : '' }}</span
+                >
+                <span aria-hidden="true">{{ row.date.slice(-2) }}</span>
               </time>
               <span class="row-art">
                 <span class="row-record" aria-hidden="true">
@@ -109,20 +126,28 @@
                 </span>
                 <app-album-cover
                   class="size-10 rounded-thumb"
-                  [src]="track.coverUrl"
-                  [date]="track.date"
-                  [album]="track.album"
+                  [src]="row.coverUrl"
+                  [date]="row.date"
+                  [extraId]="row.extraId"
+                  [album]="row.album"
                   [thumbnail]="true"
                 />
               </span>
               <span class="min-w-0 leading-[1.15] wrap-anywhere">
+                @if (extra) {
+                  <span
+                    class="edition-caps mb-[.15rem] block text-edition-accent"
+                    aria-hidden="true"
+                    >{{ text.edition.extra }}</span
+                  >
+                }
                 <strong
                   class="block text-[1.05rem] font-[650] [font-synthesis:weight] underline-offset-[.16em] group-hover:underline group-focus-visible:underline"
                   dir="auto"
-                  >{{ track.title }}</strong
+                  >{{ row.title }}</strong
                 >
                 <small class="mt-[.15rem] block text-[.875rem]/[1.15] text-muted" dir="auto">{{
-                  track.artist
+                  row.artist
                 }}</small>
               </span>
               <ng-container [ngTemplateOutlet]="chevron" />
@@ -133,7 +158,7 @@
     </section>
   }
 
-  @if (result.tracks.length && !fixtures) {
+  @if (entries.length && !fixtures) {
     <app-spotify-attribution class="mt-4" />
   }
 

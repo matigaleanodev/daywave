@@ -60,6 +60,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/track-page').then((m) => m.TrackPage),
       },
       {
+        path: 'extras/:date/:id',
+        title: title('extra'),
+        loadComponent: () => import('./pages/extra-page').then((m) => m.ExtraPage),
+      },
+      {
         path: '**',
         title: title('notFound'),
         loadComponent: () => import('./pages/not-found').then((m) => m.NotFound),

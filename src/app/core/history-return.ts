@@ -2,13 +2,24 @@ import { ViewportScroller } from '@angular/common';
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { NavigationEnd, PRIMARY_OUTLET, Router, type UrlTree } from '@angular/router';
 import { I18n, isLanguage } from './i18n/i18n';
-import type { Track } from './track';
+import type { LoadState } from './load-state';
+import { type Extra, extraPath, type Track } from './track';
 
 export interface HistoryState {
   readonly status: 'loading' | 'error' | 'ready';
   readonly tracks: readonly Track[];
   readonly nextCursor: string | null;
   readonly addedCount: number | null;
+  /** Special editions, loaded apart from the daily ones and interleaved by the page. */
+  readonly extras: LoadState<readonly Extra[]>;
+}
+
+/** Path of each loaded edition below the language prefix, as the history links to it. */
+function editionPaths(state: HistoryState): string[] {
+  return [
+    ...(state.tracks ?? []).map((track) => '/tracks/' + track.date),
+    ...(state.extras?.status === 'ready' ? state.extras.data.map(extraPath) : []),
+  ];
 }
 
 interface HistoryOrigin {
@@ -46,7 +57,8 @@ export class HistoryReturn {
     this.departurePosition = this.scroller.getScrollPosition();
   }
 
-  record(date: string): UrlTree | undefined {
+  /** `detail` is the edition's path below the language prefix: `/tracks/…` or `/extras/…`. */
+  record(detail: string): UrlTree | undefined {
     const navigation = this.router.currentNavigation();
     const returningForward =
       navigation?.trigger === 'popstate' &&
@@ -63,12 +75,13 @@ export class HistoryReturn {
       historyUrl &&
       previous.length === 1 &&
       previous[0] === 'history' &&
-      state?.tracks?.some((track) => track.date === date)
+      state &&
+      editionPaths(state).includes(detail)
     ) {
       this.origin = {
         state: state.status === 'loading' ? { ...state, status: 'ready' } : state,
         position: this.departurePosition,
-        detailUrl: (language ? '/' + language : '') + '/tracks/' + date,
+        detailUrl: (language ? '/' + language : '') + detail,
         historyUrl,
         navigationId: navigation.id,
       };

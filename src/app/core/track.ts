@@ -16,6 +16,47 @@ export interface Track {
   readonly descriptionEn?: string;
 }
 
+/**
+ * A special edition: one more song on a date, published from an absolute instant and never
+ * numbered. It never replaces the daily edition and comes from `/extras`, never from `/tracks`.
+ */
+export interface Extra {
+  /** Editorial date (`YYYY-MM-DD`): the day the edition belongs to. */
+  readonly date: string;
+  /** Unique within its date: the edition is `date` + `id`. */
+  readonly id: string;
+  /** UTC instant from which the API shows it, the same for every visitor. */
+  readonly publishAt: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  readonly releaseYear: number;
+  readonly spotifyTrackId: string;
+  readonly spotifyUrl: string;
+  readonly coverUrl?: string;
+  readonly description: string;
+  readonly descriptionEn: string;
+}
+
+/** Either kind of edition, as the shared components show it. */
+export type Edition = Track | Extra;
+
+export function isExtra(edition: Edition): edition is Extra {
+  return 'publishAt' in edition;
+}
+
+export interface ExtraResponse {
+  readonly data: Extra;
+}
+
+export interface ExtraListResponse {
+  readonly data: readonly Extra[];
+  readonly pagination: {
+    readonly limit: number;
+    readonly nextCursor: string | null;
+  };
+}
+
 export interface TrackResponse {
   readonly data: Track;
 }
@@ -34,6 +75,8 @@ export interface ErrorResponse {
       | 'INVALID_DATE'
       | 'INVALID_QUERY_PARAMETER'
       | 'TRACK_NOT_FOUND'
+      | 'INVALID_EXTRA_ID'
+      | 'EXTRA_NOT_FOUND'
       | 'ROUTE_NOT_FOUND'
       | 'INTERNAL_ERROR';
     readonly message: string;
@@ -46,6 +89,27 @@ export function isPublicationDate(value: string): boolean {
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     Number.isFinite(Date.parse(value)) &&
     new Date(value).toISOString().slice(0, 10) === value
+  );
+}
+
+/** The segment after `#` in the edition key, as the public API validates it. */
+export function isExtraId(value: unknown): value is string {
+  return typeof value === 'string' && /^ext_[A-Za-z0-9_-]{12}$/.test(value);
+}
+
+/** Path of a special edition below the language prefix. */
+export function extraPath(extra: Pick<Extra, 'date' | 'id'>): string {
+  return '/extras/' + extra.date + '/' + extra.id;
+}
+
+const utcInstant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+function isUtcInstant(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    utcInstant.test(value) &&
+    isPublicationDate(value.slice(0, 10)) &&
+    Number.isFinite(Date.parse(value))
   );
 }
 
@@ -86,10 +150,7 @@ function parseTrack(value: unknown, fixtures: boolean): Track {
     !isPublicationDate(value['date']) ||
     !Number.isInteger(value['releaseYear']) ||
     !isSpotifyUrl(value['spotifyUrl']) ||
-    typeof value['createdAt'] !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value['createdAt']) ||
-    !isPublicationDate(value['createdAt'].slice(0, 10)) ||
-    !Number.isFinite(Date.parse(value['createdAt'])) ||
+    !isUtcInstant(value['createdAt']) ||
     (value['coverUrl'] !== undefined && !isImageUrl(value['coverUrl'], fixtures)) ||
     (value['description'] !== undefined && typeof value['description'] !== 'string') ||
     (value['descriptionEn'] !== undefined && typeof value['descriptionEn'] !== 'string')
@@ -99,12 +160,39 @@ function parseTrack(value: unknown, fixtures: boolean): Track {
   return value as unknown as Track;
 }
 
-export function parseTrackResponse(value: unknown, fixtures = false): TrackResponse {
-  if (!isRecord(value)) throw new Error('Invalid track response');
-  return { data: parseTrack(value['data'], fixtures) };
+function parseExtra(value: unknown, fixtures: boolean): Extra {
+  if (
+    !isRecord(value) ||
+    !['title', 'artist', 'album', 'spotifyTrackId', 'description', 'descriptionEn'].every((field) =>
+      isNonEmptyString(value[field]),
+    ) ||
+    typeof value['date'] !== 'string' ||
+    !isPublicationDate(value['date']) ||
+    !isExtraId(value['id']) ||
+    !isUtcInstant(value['publishAt']) ||
+    !Number.isInteger(value['releaseYear']) ||
+    !isSpotifyUrl(value['spotifyUrl']) ||
+    (value['coverUrl'] !== undefined && !isImageUrl(value['coverUrl'], fixtures))
+  ) {
+    throw new Error('Invalid special edition response');
+  }
+  return value as unknown as Extra;
 }
 
-export function parseTrackListResponse(value: unknown, fixtures = false): TrackListResponse {
+export function parseExtraResponse(value: unknown, fixtures = false): ExtraResponse {
+  if (!isRecord(value)) throw new Error('Invalid special edition response');
+  return { data: parseExtra(value['data'], fixtures) };
+}
+
+export function parseExtraListResponse(value: unknown, fixtures = false): ExtraListResponse {
+  const { data, pagination } = parseList(value);
+  return { data: data.map((extra) => parseExtra(extra, fixtures)), pagination };
+}
+
+function parseList(value: unknown): {
+  data: unknown[];
+  pagination: { limit: number; nextCursor: string | null };
+} {
   if (!isRecord(value) || !Array.isArray(value['data']) || !isRecord(value['pagination'])) {
     throw new Error('Invalid history response');
   }
@@ -119,10 +207,17 @@ export function parseTrackListResponse(value: unknown, fixtures = false): TrackL
   ) {
     throw new Error('Invalid history pagination');
   }
-  return {
-    data: value['data'].map((track) => parseTrack(track, fixtures)),
-    pagination: { limit, nextCursor },
-  };
+  return { data: value['data'], pagination: { limit, nextCursor } };
+}
+
+export function parseTrackResponse(value: unknown, fixtures = false): TrackResponse {
+  if (!isRecord(value)) throw new Error('Invalid track response');
+  return { data: parseTrack(value['data'], fixtures) };
+}
+
+export function parseTrackListResponse(value: unknown, fixtures = false): TrackListResponse {
+  const { data, pagination } = parseList(value);
+  return { data: data.map((track) => parseTrack(track, fixtures)), pagination };
 }
 
 export function hasApiErrorCode(value: unknown, code: ErrorResponse['error']['code']): boolean {

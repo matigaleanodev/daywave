@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { I18n } from '../core/i18n/i18n';
+import { isExtraId } from '../core/track';
 
 /** How far below the viewport a thumbnail starts loading. */
 const thumbnailMargin = '200px 0px';
@@ -25,9 +26,13 @@ export function coverSources(
   src: string | undefined,
   date: string | undefined,
   resolver: boolean,
+  extraId?: string,
 ): readonly string[] {
   const sources = src ? [src] : [];
-  if (resolver && date && /^\d{4}-\d{2}-\d{2}$/.test(date)) sources.push(`/covers/${date}`);
+  if (!resolver || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return sources;
+  // A special edition has its own route: `/covers/:date` only ever resolves the daily edition.
+  if (extraId === undefined) sources.push(`/covers/${date}`);
+  else if (isExtraId(extraId)) sources.push(`/covers/extras/${date}/${extraId}`);
   return sources;
 }
 
@@ -159,14 +164,19 @@ export class AlbumCover {
   readonly src = input.required<string | undefined>();
   /** Edition date, to resolve the cover through the Worker when there is no `src`. */
   readonly date = input<string>();
+  /** Identifier of a special edition on `date`; without it the cover is the daily edition's. */
+  readonly extraId = input<string>();
   readonly album = input.required<string>();
   readonly priority = input(false);
   readonly thumbnail = input(false);
   readonly editionLabel = input<string>();
   private readonly resolver = inject(COVER_RESOLVER);
-  private readonly sources = computed(() => coverSources(this.src(), this.date(), this.resolver), {
-    equal: (a, b) => a.length === b.length && a.every((source, index) => source === b[index]),
-  });
+  private readonly sources = computed(
+    () => coverSources(this.src(), this.date(), this.resolver, this.extraId()),
+    {
+      equal: (a, b) => a.length === b.length && a.every((source, index) => source === b[index]),
+    },
+  );
   /** Restarts from the first candidate whenever the candidates change. */
   private readonly attempt = linkedSignal({ source: this.sources, computation: () => 0 });
   protected readonly current = computed(() => this.sources()[this.attempt()]);

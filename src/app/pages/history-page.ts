@@ -14,24 +14,118 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationStart, Router, RouterLink, Scroll } from '@angular/router';
-import { exhaustMap, filter, scan, startWith, Subject, take } from 'rxjs';
+import type { Observable } from 'rxjs';
+import {
+  EMPTY,
+  exhaustMap,
+  expand,
+  filter,
+  reduce,
+  scan,
+  startWith,
+  Subject,
+  switchMap,
+  take,
+} from 'rxjs';
 import { environment } from '../../environments/environment';
 import { HistoryReturn, type HistoryState } from '../core/history-return';
-import { loadState } from '../core/load-state';
+import { I18n } from '../core/i18n/i18n';
+import { type LoadState, loadState } from '../core/load-state';
 import { TracksApi } from '../core/tracks-api';
 import { AlbumCover } from '../shared/album-cover';
 import { SpotifyAttribution } from '../shared/spotify-attribution';
 import { SpotifyListen } from '../shared/spotify-listen';
-import type { Track } from '../core/track';
+import { type Extra, extraPath, type Track } from '../core/track';
 
-const dateFormat = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long', timeZone: 'UTC' });
-const monthFormat = new Intl.DateTimeFormat('es-AR', { month: 'long', timeZone: 'UTC' });
-const initialState: HistoryState = {
+type DailyState = Omit<HistoryState, 'extras'>;
+
+const initialState: DailyState = {
   status: 'loading',
   tracks: [],
   nextCursor: null,
   addedCount: null,
 };
+
+/** Special editions are few: the page reads them all, in pages of 100, up to this many pages. */
+const maxExtraPages = 20;
+
+/** One row of the history: a daily edition or a special one, which carries no number. */
+export interface HistoryRow {
+  readonly kind: 'daily' | 'extra';
+  /** Path below the language prefix; also identifies the row. */
+  readonly path: string;
+  readonly anchor: string;
+  readonly date: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  readonly coverUrl?: string;
+  readonly extraId?: string;
+  readonly publishAt?: string;
+}
+
+const dailyRow = (track: Track): HistoryRow => ({
+  kind: 'daily',
+  path: '/tracks/' + track.date,
+  anchor: 'date-' + track.date,
+  date: track.date,
+  title: track.title,
+  artist: track.artist,
+  album: track.album,
+  coverUrl: track.coverUrl,
+});
+
+const extraRow = (extra: Extra): HistoryRow => ({
+  kind: 'extra',
+  path: extraPath(extra),
+  anchor: 'extra-' + extra.date + '-' + extra.id,
+  date: extra.date,
+  title: extra.title,
+  artist: extra.artist,
+  album: extra.album,
+  coverUrl: extra.coverUrl,
+  extraId: extra.id,
+  publishAt: extra.publishAt,
+});
+
+/**
+ * Newest first, like the history. Within a date the daily edition comes first in time (the
+ * playlist adds special editions after it), so in this reverse order the special editions of that
+ * date go above it, the latest first.
+ */
+export function compareRows(a: HistoryRow, b: HistoryRow): number {
+  if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+  if (a.kind !== b.kind) return a.kind === 'extra' ? -1 : 1;
+  const [x, y] = [a.publishAt ?? '', b.publishAt ?? ''];
+  if (x !== y) return Date.parse(x) < Date.parse(y) ? 1 : -1;
+  return a.path < b.path ? 1 : a.path > b.path ? -1 : 0;
+}
+
+/**
+ * Interleaves the special editions with the loaded daily ones. A special edition older than the
+ * oldest daily edition loaded waits for the next page, so rows never appear above older ones
+ * that are still to come.
+ */
+export function historyRows(
+  daily: Pick<DailyState, 'status' | 'tracks' | 'nextCursor'>,
+  extras: LoadState<readonly Extra[]>,
+): HistoryRow[] {
+  const loaded = daily.tracks.length > 0 || daily.status === 'ready';
+  const oldest = daily.tracks.at(-1)?.date;
+  const pending = loaded && extras.status === 'ready' ? extras.data : [];
+  const shown = pending.filter(
+    (extra) => daily.nextCursor === null || (oldest !== undefined && extra.date >= oldest),
+  );
+  // The daily editions keep the order the API gives them; each special edition goes right above
+  // the first daily edition of its date or an earlier one.
+  const queue = shown.map(extraRow).sort(compareRows);
+  const rows: HistoryRow[] = [];
+  for (const row of daily.tracks.map(dailyRow)) {
+    while (queue.length && queue[0]!.date >= row.date) rows.push(queue.shift()!);
+    rows.push(row);
+  }
+  return [...rows, ...queue];
+}
 
 function publicPlaylists(config: Readonly<Record<string, string>>, players: readonly string[]) {
   return Object.entries(config)
@@ -78,9 +172,21 @@ export class HistoryPage {
   private readonly scroller = inject(ViewportScroller);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly historyReturn = inject(HistoryReturn);
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly origin = this.historyReturn.restore();
-  private readonly initial = this.origin?.state ?? initialState;
+  private readonly initial: DailyState = this.origin?.state ?? initialState;
   private readonly requests = new Subject<string | null>();
+  private readonly extraRequests = new Subject<void>();
+  private readonly restoredExtras =
+    this.origin?.state.extras.status === 'ready' ? this.origin.state.extras : undefined;
+  protected readonly extras = toSignal(
+    this.extraRequests.pipe(
+      (requests) => (this.restoredExtras ? requests : requests.pipe(startWith(undefined))),
+      switchMap(() => loadState(this.allExtras())),
+    ),
+    { initialValue: this.restoredExtras ?? ({ status: 'loading' } as const) },
+  );
   protected readonly fixtures = environment.fixtures;
   protected readonly playlists = environment.fixtures
     ? []
@@ -88,7 +194,7 @@ export class HistoryPage {
   private readonly queryParams = toSignal(this.route.queryParams, { requireSync: true });
   protected readonly playlistHref = computed(() =>
     this.router.serializeUrl(
-      this.router.createUrlTree(['/history'], {
+      this.router.createUrlTree([this.i18n.link('/history')], {
         queryParams: this.queryParams(),
         fragment: 'playlists',
       }),
@@ -99,7 +205,7 @@ export class HistoryPage {
     this.requests.pipe(
       (requests) => (this.origin ? requests : requests.pipe(startWith(null))),
       exhaustMap((cursor) => loadState(this.api.history(cursor))),
-      scan((state: HistoryState, result): HistoryState => {
+      scan((state: DailyState, result): DailyState => {
         if (result.status !== 'ready') return { ...state, status: result.status };
 
         const tracks = new Map(state.tracks.map((track) => [track.date, track]));
@@ -108,13 +214,14 @@ export class HistoryPage {
         }
         const entries = [...tracks.values()];
         const firstAdded = entries[state.tracks.length];
+        const previousOldest = state.tracks.at(-1)?.date;
         const nextCursor = result.data.pagination.nextCursor;
         if (state.nextCursor !== null) {
           this.focusAfterRequest(this.pageButton()?.nativeElement, () =>
             firstAdded
-              ? this.document.getElementById('date-' + firstAdded.date)
+              ? this.firstRowBefore(previousOldest)
               : nextCursor === null
-                ? this.pageStatus()?.nativeElement
+                ? (this.firstRowBefore(previousOldest) ?? this.pageStatus()?.nativeElement)
                 : undefined,
           );
         } else if (this.retrying()) {
@@ -135,32 +242,36 @@ export class HistoryPage {
     { initialValue: this.initial },
   );
 
+  /** What the detail receives to restore this page on the way back. */
+  protected readonly snapshot = computed((): HistoryState => ({
+    ...this.state(),
+    extras: this.extras(),
+  }));
+  protected readonly rows = computed(() => historyRows(this.state(), this.extras()));
+
   protected readonly months = computed(() => {
-    const months = new Map<string, Track[]>();
-    for (const track of this.state().tracks) {
-      const key = track.date.slice(0, 7);
+    const months = new Map<string, HistoryRow[]>();
+    for (const row of this.rows()) {
+      const key = row.date.slice(0, 7);
       const entries = months.get(key);
-      if (entries) entries.push(track);
-      else months.set(key, [track]);
+      if (entries) entries.push(row);
+      else months.set(key, [row]);
     }
-    return Array.from(months, ([key, tracks]) => ({
+    return Array.from(months, ([key, rows]) => ({
       key,
       year: key.slice(0, 4),
-      label: monthFormat.format(new Date(key + '-01T00:00:00Z')),
-      tracks,
+      label: this.i18n.formatDate(key + '-01', 'month'),
+      rows,
     }));
   });
 
   protected readonly paginationAnnouncement = computed(() => {
     const { status, tracks, nextCursor, addedCount: count } = this.state();
-    if (nextCursor !== null && status === 'loading') return 'Cargando más canciones…';
+    const text = this.t().history;
+    if (nextCursor !== null && status === 'loading') return text.loadingMore;
     if (status !== 'ready') return '';
-    const added =
-      count === 1 ? 'Se agregó 1 canción.' : count ? `Se agregaron ${count} canciones.` : '';
-    const end =
-      nextCursor === null && (tracks.length || count !== null)
-        ? 'Llegaste al final del historial.'
-        : '';
+    const added = count ? text.added(count) : '';
+    const end = nextCursor === null && (tracks.length || count !== null) ? text.end : '';
     return [added, end].filter(Boolean).join(' ');
   });
 
@@ -181,7 +292,7 @@ export class HistoryPage {
         filter((event) => event instanceof NavigationStart),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.historyReturn.capture(this.state()));
+      .subscribe(() => this.historyReturn.capture(this.snapshot()));
     const origin = this.origin;
     if (!origin && this.router.currentNavigation()?.previousNavigation) {
       afterNextRender({
@@ -214,14 +325,39 @@ export class HistoryPage {
     }
   }
 
+  protected retryExtras(): void {
+    if (this.extras().status === 'error') this.extraRequests.next();
+  }
+
   protected dateLabel(date: string): string {
-    return dateFormat.format(new Date(date));
+    return this.i18n.formatDate(date);
   }
 
   protected jumpToPlaylists(event: MouseEvent): void {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     this.focusPlaylists();
+  }
+
+  /** Every special edition the API shows, newest first, read page by page. */
+  private allExtras(): Observable<readonly Extra[]> {
+    let pages = 1;
+    return this.api.extras().pipe(
+      expand((page) =>
+        page.pagination.nextCursor !== null && pages++ < maxExtraPages
+          ? this.api.extras(page.pagination.nextCursor)
+          : EMPTY,
+      ),
+      reduce((all: readonly Extra[], page) => [...all, ...page.data], []),
+    );
+  }
+
+  /** The first row older than `date`: where a new page of the history starts. */
+  private firstRowBefore(date: string | undefined): HTMLElement | undefined {
+    if (date === undefined) return undefined;
+    return Array.from(this.element.nativeElement.querySelectorAll<HTMLElement>('a[data-day]')).find(
+      (row) => row.dataset['day']! < date,
+    );
   }
 
   private focusPlaylists(): void {

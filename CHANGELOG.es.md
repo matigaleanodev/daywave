@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md)
 
+## 1.4.0
+
+- Agrega navegación bilingüe en español e inglés, con metadatos por idioma y perfiles oficiales en el pie.
+- Muestra portadas bajo demanda con respaldo visual editorial.
+- Incorpora ediciones extraordinarias al historial, con páginas, metadatos y reproductor propios.
+
 ## 1.3.0
 
 - Nueva identidad editorial en temas claro y oscuro: tipografía con serifa y sans, números de edición y una funda con su vinilo en cada edición.

@@ -28,8 +28,9 @@ const upstream = new Map();
 let mf;
 
 before(async () => {
-  const [worker, template] = await Promise.all([
+  const [worker, covers, template] = await Promise.all([
     readFile(new URL('./index.js', import.meta.url), 'utf8'),
+    readFile(new URL('./covers.mjs', import.meta.url), 'utf8'),
     readFile(new URL('../src/index.html', import.meta.url), 'utf8'),
   ]);
   mf = new Miniflare(
@@ -38,6 +39,7 @@ before(async () => {
       cf: false,
       modules: [
         { type: 'ESModule', path: 'worker/index.js', contents: worker },
+        { type: 'ESModule', path: 'worker/covers.mjs', contents: covers },
         {
           type: 'ESModule',
           path: 'deploy/production.json',
@@ -71,6 +73,19 @@ function mockTrack(date, status, body) {
 
 const request = (path, init) => mf.dispatchFetch(site + path, init);
 
+function links(document) {
+  const entries = Array.from(document.querySelectorAll('link[rel="alternate"][hreflang]'), (l) => [
+    l.getAttribute('hreflang'),
+    l.getAttribute('href'),
+  ]);
+  const canonical = document.querySelectorAll('link[rel="canonical"]');
+  assert.ok(canonical.length <= 1);
+  return {
+    ...(canonical[0] && { canonical: canonical[0].getAttribute('href') }),
+    ...Object.fromEntries(entries),
+  };
+}
+
 function meta(document, key) {
   return document
     .querySelector(`meta[name="${key}"],meta[property="${key}"]`)
@@ -88,14 +103,24 @@ test('renders an editorial Player Card on the Angular edition and preserves fram
   assert.equal(meta(document, 'twitter:card'), 'player');
   assert.equal(meta(document, 'twitter:title'), 'Song & <Test> · Artist (1994)');
   assert.equal(meta(document, 'twitter:description'), track.descriptionEn);
-  assert.equal(meta(document, 'twitter:image'), track.coverUrl);
+  assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
+  assert.equal(meta(document, 'og:image'), `${site}/social-card.png`);
+  assert.equal(meta(document, 'og:image:width'), '1200');
   assert.equal(meta(document, 'twitter:player'), `${site}/player/${date}`);
   assert.equal(meta(document, 'twitter:player:width'), '1280');
   assert.equal(meta(document, 'twitter:player:height'), '800');
   assert.equal(meta(document, 'og:url'), `${site}/tracks/${date}`);
+  assert.equal(meta(document, 'og:locale'), 'en_US');
   assert.equal(document.querySelectorAll('meta[name="twitter:card"]').length, 1);
   assert.ok(document.querySelector('app-root'));
   assert.equal(document.querySelector('iframe'), null);
+  assert.equal(document.documentElement.lang, 'es-AR');
+  assert.deepEqual(links(document), {
+    canonical: `${site}/tracks/${date}`,
+    es: `${site}/es/tracks/${date}`,
+    en: `${site}/en/tracks/${date}`,
+    'x-default': `${site}/tracks/${date}`,
+  });
 });
 
 test('serves the Spotify embed with frame permission limited to X and without autoplay', async () => {
@@ -136,7 +161,7 @@ test('unpublished or missing editions never emit editorial fields, including in 
 test('published editions without an English note keep generic metadata', async () => {
   mockTrack(date, 200, { data: { ...track, descriptionEn: undefined } });
   const response = await request(`/tracks/${date}`);
-  assert.equal(response.headers.get('etag'), '"generic"');
+  assert.equal(response.headers.get('cache-control'), headers['Cache-Control']);
   const { document } = new JSDOM(await response.text()).window;
   assert.equal(meta(document, 'twitter:card'), 'summary_large_image');
   assert.equal(meta(document, 'twitter:player'), undefined);
@@ -165,14 +190,21 @@ test('HEAD keeps the same dynamic cache policy and omits the response body', asy
   }
 });
 
-test('a missing or unusable cover falls back to the site image', async () => {
-  mockTrack(date, 200, {
-    data: { ...track, coverUrl: 'https://user:password@invalid.example/image' },
-  });
-  const response = await request(`/tracks/${date}`);
-  const { document } = new JSDOM(await response.text()).window;
-  assert.equal(meta(document, 'twitter:card'), 'player');
-  assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
+test('social cards always use Daywave art, never the album cover', async () => {
+  for (const coverUrl of [
+    track.coverUrl,
+    'https://user:password@invalid.example/image',
+    undefined,
+  ]) {
+    mockTrack(date, 200, { data: { ...track, coverUrl } });
+    const response = await request(`/tracks/${date}`);
+    const html = await response.text();
+    const { document } = new JSDOM(html).window;
+    assert.equal(meta(document, 'twitter:card'), 'player');
+    assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
+    assert.equal(meta(document, 'og:image'), `${site}/social-card.png`);
+    assert.doesNotMatch(html, /scdn\.co/);
+  }
 });
 
 test('an upstream redirect does not supply metadata', async () => {
@@ -189,4 +221,204 @@ test('an invalid Spotify ID cannot escape the iframe URL', async () => {
   const response = await request(`/player/${date}`);
   assert.equal(response.status, 404);
   assert.doesNotMatch(await response.text(), /<iframe/);
+});
+
+test('an English edition address opens with an English card and English page metadata', async () => {
+  mockTrack(date, 200, { data: track });
+  const response = await request(`/en/tracks/${date}`);
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+  const { document } = new JSDOM(await response.text()).window;
+  assert.equal(document.documentElement.lang, 'en');
+  assert.equal(document.title, 'Song of the day · Daywave');
+  assert.equal(meta(document, 'og:url'), `${site}/en/tracks/${date}`);
+  assert.equal(meta(document, 'og:locale'), 'en_US');
+  assert.equal(meta(document, 'og:locale:alternate'), 'es_AR');
+  assert.equal(meta(document, 'og:description'), track.descriptionEn);
+  assert.equal(meta(document, 'twitter:card'), 'player');
+  assert.equal(meta(document, 'og:image:alt'), 'Daywave. One song shared every day.');
+  assert.equal(document.querySelectorAll('meta[property="og:title"]').length, 1);
+  assert.deepEqual(links(document), {
+    canonical: `${site}/en/tracks/${date}`,
+    es: `${site}/es/tracks/${date}`,
+    en: `${site}/en/tracks/${date}`,
+    'x-default': `${site}/tracks/${date}`,
+  });
+});
+
+test('a Spanish edition address opens with the Spanish note', async () => {
+  mockTrack(date, 200, { data: track });
+  const response = await request(`/es/tracks/${date}`);
+  const { document } = new JSDOM(await response.text()).window;
+  assert.equal(document.documentElement.lang, 'es-AR');
+  assert.equal(document.title, 'Selección del día · Daywave');
+  assert.equal(meta(document, 'og:locale'), 'es_AR');
+  assert.equal(meta(document, 'og:url'), `${site}/es/tracks/${date}`);
+  assert.equal(meta(document, 'og:description'), track.description);
+  assert.equal(meta(document, 'twitter:description'), track.description);
+  assert.equal(meta(document, 'og:image:alt'), 'Daywave. Una canción compartida cada día.');
+  assert.equal(links(document).canonical, `${site}/es/tracks/${date}`);
+});
+
+test('an edition without a note in the address language keeps generic metadata in that language', async () => {
+  mockTrack(date, 200, { data: { ...track, description: undefined } });
+  const response = await request(`/es/tracks/${date}`);
+  assert.equal(response.headers.get('cache-control'), headers['Cache-Control']);
+  const { document } = new JSDOM(await response.text()).window;
+  assert.equal(meta(document, 'twitter:card'), 'summary_large_image');
+  assert.equal(
+    meta(document, 'og:description'),
+    'Daywave comparte una canción cada día, con una nota breve para escucharla de otra manera.',
+  );
+  assert.doesNotMatch(document.head.innerHTML, /We picked it/);
+});
+
+test('future editions stay hidden in both languages', async () => {
+  const future = '2099-01-05';
+  for (const language of ['es', 'en']) {
+    mockTrack(future, 404, { data: { ...track, date: future, title: 'Secret future edition' } });
+    const response = await request(`/${language}/tracks/${future}`);
+    assert.equal(response.status, 200);
+    const body = await response.text();
+    assert.doesNotMatch(body, /Secret future edition|twitter:player|We picked it|Esta nota/);
+    assert.match(body, /summary_large_image/);
+  }
+});
+
+test('each language has its own history, home and legal metadata without calling the API', async () => {
+  const cases = [
+    ['/en/history', 'en', 'History · Daywave', `${site}/en/history`, 'Daywave shares one song'],
+    ['/es/history', 'es-AR', 'Historial · Daywave', `${site}/es/history`, 'Daywave comparte una'],
+    ['/en', 'en', 'Daywave · One song shared every day', `${site}/en`, 'Daywave shares one song'],
+    [
+      '/es/',
+      'es-AR',
+      'Daywave · Una canción compartida cada día',
+      `${site}/es`,
+      'Daywave comparte',
+    ],
+    ['/privacy', 'en', 'Privacy policy · Daywave', `${site}/privacy`, 'Daywave shares one song'],
+    ['/terminos', 'es-AR', 'Términos de uso · Daywave', `${site}/terminos`, 'Daywave comparte'],
+  ];
+  for (const [path, lang, title, canonical, description] of cases) {
+    const response = await request(path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('etag'), null);
+    const { document } = new JSDOM(await response.text()).window;
+    assert.equal(document.documentElement.lang, lang, path);
+    assert.equal(document.title, title, path);
+    assert.equal(meta(document, 'og:title'), title, path);
+    assert.equal(meta(document, 'og:url'), canonical, path);
+    assert.ok(meta(document, 'description').startsWith(description), path);
+    assert.ok(meta(document, 'og:description').startsWith(description), path);
+    assert.equal(links(document).canonical, canonical, path);
+    assert.equal(meta(document, 'twitter:card'), 'summary_large_image', path);
+  }
+  const { document } = new JSDOM(await (await request('/privacy')).text()).window;
+  assert.deepEqual(links(document), {
+    canonical: `${site}/privacy`,
+    en: `${site}/privacy`,
+    es: `${site}/privacidad`,
+  });
+});
+
+test('addresses without a language keep the static page and declare their alternates', async () => {
+  const response = await request('/history');
+  const { document } = new JSDOM(await response.text()).window;
+  assert.equal(document.documentElement.lang, 'es-AR');
+  assert.equal(document.title, 'Daywave · Una canción compartida cada día');
+  assert.deepEqual(links(document), {
+    canonical: `${site}/history`,
+    es: `${site}/es/history`,
+    en: `${site}/en/history`,
+    'x-default': `${site}/history`,
+  });
+});
+
+test('unknown addresses, with or without a language, are left to the application', async () => {
+  for (const path of ['/en/unknown', '/fr/history', '/es/tracks/2027-02-30', '/en/privacy']) {
+    const response = await request(path);
+    assert.equal(response.headers.get('etag'), '"generic"', path);
+    const { document } = new JSDOM(await response.text()).window;
+    assert.deepEqual(links(document), {}, path);
+    assert.equal(document.documentElement.lang, 'es-AR', path);
+  }
+});
+
+test('HEAD on a localized page keeps headers and omits the body', async () => {
+  const response = await request('/en/history', { method: 'HEAD' });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'none'");
+  assert.equal(await response.text(), '');
+});
+
+test('inherited object keys are not legal pages', async () => {
+  for (const path of ['/constructor', '/toString', '/__proto__']) {
+    const response = await request(path);
+    const { document } = new JSDOM(await response.text()).window;
+    assert.deepEqual(links(document), {}, path);
+  }
+});
+
+const extraId = 'ext_concert00000';
+const extra = { ...track, id: extraId, publishAt: `${date}T18:00:00.000Z` };
+function mockExtra(day, status, body, id = extraId) {
+  upstream.set(`${config.apiBaseUrl}/extras/${day}/${id}`, Response.json(body, { status }));
+}
+
+test('a special edition address gets its own card with Daywave art and its own player', async () => {
+  mockExtra(date, 200, { data: extra });
+  const response = await request(`/en/extras/${date}/${extraId}`);
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+  const { document } = new JSDOM(await response.text()).window;
+  assert.equal(document.title, 'Special edition · Daywave');
+  assert.equal(meta(document, 'twitter:card'), 'player');
+  assert.equal(meta(document, 'og:description'), track.descriptionEn);
+  assert.equal(meta(document, 'og:image'), `${site}/social-card.png`);
+  assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
+  assert.equal(meta(document, 'twitter:player'), `${site}/player/extras/${date}/${extraId}`);
+  assert.deepEqual(links(document), {
+    canonical: `${site}/en/extras/${date}/${extraId}`,
+    es: `${site}/es/extras/${date}/${extraId}`,
+    en: `${site}/en/extras/${date}/${extraId}`,
+    'x-default': `${site}/extras/${date}/${extraId}`,
+  });
+
+  mockExtra(date, 200, { data: extra });
+  const spanish = new JSDOM(await (await request(`/es/extras/${date}/${extraId}`)).text()).window
+    .document;
+  assert.equal(spanish.title, 'Edición extraordinaria · Daywave');
+  assert.equal(meta(spanish, 'og:description'), track.description);
+
+  mockExtra(date, 200, { data: extra });
+  const player = await request(`/player/extras/${date}/${extraId}`);
+  assert.equal(player.status, 200);
+  const iframe = new JSDOM(await player.text()).window.document.querySelector('iframe');
+  assert.equal(
+    iframe.src,
+    `https://open.spotify.com/embed/track/${track.spotifyTrackId}?utm_source=generator`,
+  );
+});
+
+test('a special edition that is not public or answers for another one stays generic', async () => {
+  mockExtra(date, 404, { error: { code: 'EXTRA_NOT_FOUND', message: 'x' } });
+  let body = await (await request(`/extras/${date}/${extraId}`)).text();
+  assert.doesNotMatch(body, /twitter:player|We picked it/);
+  assert.match(body, /summary_large_image/);
+
+  mockExtra(date, 200, { data: { ...extra, id: 'ext_other0000000' } });
+  body = await (await request(`/extras/${date}/${extraId}`)).text();
+  assert.doesNotMatch(body, /twitter:player/);
+
+  mockExtra(date, 404, { error: { code: 'EXTRA_NOT_FOUND', message: 'x' } });
+  assert.equal((await request(`/player/extras/${date}/${extraId}`)).status, 404);
+  for (const path of [`/player/extras/${date}/_bad`, `/player/extras/2027-02-30/${extraId}`]) {
+    assert.equal((await request(path)).status, 404, path);
+  }
+});
+
+test('invalid special edition addresses are left to the application', async () => {
+  for (const path of [`/extras/${date}`, `/extras/${date}/_bad`, `/en/extras/2027-02-30/x`]) {
+    const response = await request(path);
+    assert.equal(response.headers.get('etag'), '"generic"', path);
+  }
 });

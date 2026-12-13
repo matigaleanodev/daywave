@@ -1,8 +1,11 @@
 @let result = state();
+@let text = t();
 @let initialLoading = result.status === 'loading' && result.nextCursor === null;
 @let initialError = result.status === 'error' && result.nextCursor === null;
 @let retrying = initialLoading && retryingInitial();
-@let empty = result.status === 'ready' && !result.tracks.length && result.nextCursor === null;
+@let entries = rows();
+@let extrasState = extras();
+@let empty = result.status === 'ready' && !entries.length && result.nextCursor === null;
 @let showPagination =
   !!result.tracks.length || result.nextCursor !== null || result.addedCount !== null;
 
@@ -18,14 +21,14 @@
       [class.mt-0]="!initialError && !retrying && !empty"
       tabindex="-1"
     >
-      {{ initialError || retrying ? 'No pudimos cargar el historial' : 'Historial' }}
+      {{ initialError || retrying ? text.history.loadError : text.history.title }}
     </h1>
     @if (playlists.length) {
       <a
         class="edition-link inline-flex min-h-11 items-center underline underline-offset-[.2em]"
         [attr.href]="playlistHref()"
         (click)="jumpToPlaylists($event)"
-        >Playlists anuales</a
+        >{{ text.history.playlists }}</a
       >
     }
   </header>
@@ -34,11 +37,10 @@
     <div>
       @if (initialError) {
         <p class="edition-prose m-0 font-[650] text-error" role="alert">
-          <span class="sr-only">No pudimos cargar el historial. </span>Probá de nuevo en unos
-          segundos.
+          <span class="sr-only">{{ text.history.loadError }}. </span>{{ text.common.tryAgain }}
         </p>
       } @else {
-        <p class="edition-prose m-0 text-muted" role="status">Cargando el historial…</p>
+        <p class="edition-prose m-0 text-muted" role="status">{{ text.history.loading }}</p>
       }
       <button
         #retryButton
@@ -47,11 +49,13 @@
         [attr.aria-disabled]="initialLoading ? 'true' : null"
         (click)="loadMore()"
       >
-        {{ initialLoading ? 'Reintentando…' : 'Reintentar' }}
+        {{ initialLoading ? text.common.retrying : text.common.retry }}
       </button>
     </div>
   } @else if (initialLoading) {
-    <p class="edition-prose m-0 text-[.9375rem] text-muted" role="status">Cargando el historial…</p>
+    <p class="edition-prose m-0 text-[.9375rem] text-muted" role="status">
+      {{ text.history.loading }}
+    </p>
     <div class="mt-8" aria-hidden="true">
       @for (row of [0, 1, 2, 3, 4]; track row) {
         <div class="grid min-h-[3.6rem] items-center border-t border-rule px-4">
@@ -60,14 +64,25 @@
       }
     </div>
   } @else if (empty) {
-    <p class="edition-prose m-0 text-[.9375rem] text-muted">Todavía no hay canciones publicadas.</p>
+    <p class="edition-prose m-0 text-[.9375rem] text-muted">{{ text.history.empty }}</p>
     <a
       class="edition-link mt-4 inline-flex min-h-11 items-center gap-2 underline underline-offset-[.2em]"
-      routerLink="/"
+      [routerLink]="i18n.link('/')"
     >
-      Ir a Hoy
+      {{ text.history.goToToday }}
       <ng-container [ngTemplateOutlet]="chevron" />
     </a>
+  }
+
+  @if (extrasState.status === 'error' && !initialError && !retrying && !initialLoading) {
+    <div class="mt-4">
+      <p class="edition-prose m-0 font-[650] text-error" role="alert">
+        {{ text.history.extrasError }}
+      </p>
+      <button class="edition-action mt-2" type="button" (click)="retryExtras()">
+        {{ text.common.retry }}
+      </button>
+    </div>
   }
 
   @for (month of months(); track month.key) {
@@ -84,20 +99,24 @@
         </span>
       </h2>
       <ul class="m-0 list-none p-0" role="list">
-        @for (track of month.tracks; track track.date) {
+        @for (row of month.rows; track row.path) {
+          @let extra = row.kind === 'extra';
           <li class="border-t border-rule last:border-b">
             <a
               class="group grid min-h-14 grid-cols-[1.75rem_2.5rem_minmax(0,1fr)_1.125rem] items-center gap-2 px-1 py-2 no-underline hover:bg-hover-surface active:bg-hover-surface motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out edition:grid-cols-[2.5rem_2.75rem_minmax(0,1fr)_1.125rem] edition:gap-4 edition:px-3"
-              [id]="'date-' + track.date"
-              [routerLink]="['/tracks', track.date]"
-              [info]="result"
+              [id]="row.anchor"
+              [attr.data-day]="row.date"
+              [routerLink]="i18n.link(row.path)"
+              [info]="snapshot()"
             >
               <time
                 class="font-editorial text-[1.45rem]/none font-[520] text-edition-accent tabular-nums"
-                [attr.datetime]="track.date"
+                [attr.datetime]="row.date"
               >
-                <span class="sr-only">{{ dateLabel(track.date) }}</span>
-                <span aria-hidden="true">{{ track.date.slice(-2) }}</span>
+                <span class="sr-only"
+                  >{{ dateLabel(row.date) }}{{ extra ? ', ' + text.edition.extra : '' }}</span
+                >
+                <span aria-hidden="true">{{ row.date.slice(-2) }}</span>
               </time>
               <span class="row-art">
                 <span class="row-record" aria-hidden="true">
@@ -107,19 +126,28 @@
                 </span>
                 <app-album-cover
                   class="size-10 rounded-thumb"
-                  [src]="track.coverUrl"
-                  [album]="track.album"
+                  [src]="row.coverUrl"
+                  [date]="row.date"
+                  [extraId]="row.extraId"
+                  [album]="row.album"
                   [thumbnail]="true"
                 />
               </span>
               <span class="min-w-0 leading-[1.15] wrap-anywhere">
+                @if (extra) {
+                  <span
+                    class="edition-caps mb-[.15rem] block text-edition-accent"
+                    aria-hidden="true"
+                    >{{ text.edition.extra }}</span
+                  >
+                }
                 <strong
                   class="block text-[1.05rem] font-[650] [font-synthesis:weight] underline-offset-[.16em] group-hover:underline group-focus-visible:underline"
                   dir="auto"
-                  >{{ track.title }}</strong
+                  >{{ row.title }}</strong
                 >
                 <small class="mt-[.15rem] block text-[.875rem]/[1.15] text-muted" dir="auto">{{
-                  track.artist
+                  row.artist
                 }}</small>
               </span>
               <ng-container [ngTemplateOutlet]="chevron" />
@@ -130,7 +158,7 @@
     </section>
   }
 
-  @if (result.tracks.length && !fixtures) {
+  @if (entries.length && !fixtures) {
     <app-spotify-attribution class="mt-4" />
   }
 
@@ -144,12 +172,12 @@
           [attr.aria-disabled]="result.status === 'loading' ? 'true' : null"
           (click)="loadMore()"
         >
-          {{ result.status === 'error' ? 'Reintentar' : 'Cargar más canciones' }}
+          {{ result.status === 'error' ? text.common.retry : text.history.loadMore }}
         </button>
       }
       @if (result.status === 'error' && result.nextCursor !== null) {
         <p class="edition-prose mt-2 mb-0 font-[650] text-error" role="alert">
-          No se pudieron cargar más canciones.
+          {{ text.history.loadMoreError }}
         </p>
       }
       <p
@@ -179,7 +207,7 @@
         class="m-0 font-editorial text-[1.8rem]/[1.1] font-[550]"
         tabindex="-1"
       >
-        Playlists anuales
+        {{ text.history.playlists }}
       </h2>
       <ul class="m-0 list-none p-0" role="list">
         @for (playlist of playlists; track playlist.year) {
@@ -190,7 +218,7 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              Playlist {{ playlist.year }} en Spotify
+              {{ text.history.playlistLink(playlist.year) }}
               <svg
                 class="size-[1.125rem] shrink-0"
                 viewBox="0 0 24 24"
@@ -204,13 +232,13 @@
                 <path d="M13 5h6v6m0-6-9 9" />
                 <path d="M19 13v6H5V5h6" />
               </svg>
-              <span class="sr-only"> (se abre en otra pestaña)</span>
+              <span class="sr-only"> {{ text.common.newTab }}</span>
             </a>
             @if (playlist.listenable) {
               <app-spotify-listen
                 appearance="link"
                 [uri]="'spotify:playlist:' + playlist.id"
-                [subject]="'playlist ' + playlist.year"
+                [subject]="text.history.playlistSubject(playlist.year)"
                 [url]="playlist.href"
                 [height]="352"
               />
@@ -219,7 +247,7 @@
         }
       </ul>
       <p class="edition-prose m-0 text-[.9375rem] text-muted">
-        Las canciones pueden tardar en aparecer en Spotify.
+        {{ text.history.playlistDelay }}
       </p>
     </section>
   }

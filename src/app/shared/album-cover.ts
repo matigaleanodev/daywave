@@ -1,4 +1,45 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  InjectionToken,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { environment } from '../../environments/environment';
+import { I18n } from '../core/i18n/i18n';
+import { isExtraId } from '../core/track';
+
+/** How far below the viewport a thumbnail starts loading. */
+const thumbnailMargin = '200px 0px';
+
+/**
+ * Cover candidates in order: the URL older API versions send, then the Worker route that resolves
+ * the cover on demand (decision T-4). Each candidate is tried once; after the last, the fallback.
+ */
+export function coverSources(
+  src: string | undefined,
+  date: string | undefined,
+  resolver: boolean,
+  extraId?: string,
+): readonly string[] {
+  const sources = src ? [src] : [];
+  if (!resolver || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return sources;
+  // A special edition has its own route: `/covers/:date` only ever resolves the daily edition.
+  if (extraId === undefined) sources.push(`/covers/${date}`);
+  else if (isExtraId(extraId)) sources.push(`/covers/extras/${date}/${extraId}`);
+  return sources;
+}
+
+/** Whether covers may be resolved through the Worker; off where no Worker serves the app. */
+export const COVER_RESOLVER = new InjectionToken<boolean>('COVER_RESOLVER', {
+  factory: () => environment.coverResolver,
+});
 
 @Component({
   selector: 'app-album-cover',
@@ -7,10 +48,13 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } fro
     '[class.thumbnail]': 'thumbnail()',
     '[attr.aria-hidden]': 'thumbnail() ? "true" : null',
   },
-  template: `@if (!showFallback()) {
+  template: `@let text = i18n.t().cover;
+    @if (!visible()) {
+      <span class="thumbnail-placeholder"><span></span></span>
+    } @else if (current(); as source) {
       <img
-        [src]="src()"
-        [alt]="thumbnail() ? '' : 'Portada de ' + album()"
+        [src]="source"
+        [alt]="thumbnail() ? '' : text.alt(album())"
         [loading]="priority() ? 'eager' : 'lazy'"
         [attr.fetchpriority]="priority() ? 'high' : 'auto'"
         width="640"
@@ -20,14 +64,14 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } fro
     } @else if (thumbnail()) {
       <span class="thumbnail-placeholder"><span></span></span>
     } @else if (editionLabel(); as label) {
-      <div class="edition-sleeve" role="img" aria-label="Portada no disponible">
+      <div class="edition-sleeve" role="img" [attr.aria-label]="text.unavailable">
         <span>daywave</span>
         <strong class="cover-number">{{ label }}</strong>
         <strong class="cover-album" dir="auto">{{ album() }}</strong>
-        <span>Portada no disponible</span>
+        <span>{{ text.unavailable }}</span>
       </div>
     } @else {
-      <span class="fallback" role="img" [attr.aria-label]="'Portada no disponible: ' + album()"
+      <span class="fallback" role="img" [attr.aria-label]="text.unavailableFor(album())"
         ><span aria-hidden="true">♪</span></span
       >
     }`,
@@ -114,17 +158,59 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } fro
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AlbumCover {
+  protected readonly i18n = inject(I18n);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Cover URL sent by older API versions. */
   readonly src = input.required<string | undefined>();
+  /** Edition date, to resolve the cover through the Worker when there is no `src`. */
+  readonly date = input<string>();
+  /** Identifier of a special edition on `date`; without it the cover is the daily edition's. */
+  readonly extraId = input<string>();
   readonly album = input.required<string>();
   readonly priority = input(false);
   readonly thumbnail = input(false);
   readonly editionLabel = input<string>();
-  private readonly failed = linkedSignal({
-    source: this.src,
-    computation: () => false as boolean,
-  });
-  protected readonly showFallback = computed(() => !this.src() || this.failed());
+  private readonly resolver = inject(COVER_RESOLVER);
+  private readonly sources = computed(
+    () => coverSources(this.src(), this.date(), this.resolver, this.extraId()),
+    {
+      equal: (a, b) => a.length === b.length && a.every((source, index) => source === b[index]),
+    },
+  );
+  /** Restarts from the first candidate whenever the candidates change. */
+  private readonly attempt = linkedSignal({ source: this.sources, computation: () => 0 });
+  protected readonly current = computed(() => this.sources()[this.attempt()]);
+  private readonly inView = signal(!this.canDefer());
+  /** Thumbnails wait until they are near the viewport, so the history never asks for every cover. */
+  protected readonly visible = computed(() => !this.thumbnail() || this.inView());
+
+  constructor() {
+    if (this.inView()) return;
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      if (!this.thumbnail()) {
+        this.inView.set(true);
+        return;
+      }
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            this.inView.set(true);
+            observer.disconnect();
+          }
+        },
+        { rootMargin: thumbnailMargin },
+      );
+      observer.observe(this.host.nativeElement);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
   protected markFailed(): void {
-    this.failed.set(true);
+    this.attempt.update((attempt) => attempt + 1);
+  }
+
+  private canDefer(): boolean {
+    return typeof IntersectionObserver === 'function';
   }
 }

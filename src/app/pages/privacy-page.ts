@@ -20,7 +20,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
     <article class="edition-rule max-w-[60rem]" aria-labelledby="privacy-title">
       @if (english) {
         <p class="legal-meta">
-          Last updated: November 28, 2026 ·
+          Last updated: December 13, 2026 ·
           <a class="edition-link underline" routerLink="/privacidad" hreflang="es" lang="es"
             >Leer en español</a
           >
@@ -39,6 +39,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
             <strong>Theme preference.</strong> If you choose Light or Dark, your browser stores that
             choice in local storage (<code>365-tracks-theme</code>). It never leaves your device.
             Clear this site's data to remove it.
+          </li>
+          <li>
+            <strong>Language preference.</strong> If you choose ES or EN, your browser stores that
+            choice in local storage (<code>daywave-language</code>) so the site opens in that
+            language next time. It never leaves your device. Without a choice, the site uses the
+            language in the address or your browser's language settings.
           </li>
           <li>
             <strong>Time zone.</strong> To pick today's song, the page sends your browser's time
@@ -75,19 +81,24 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
             >.
           </li>
           <li>
-            <strong>Spotify</strong> hosts the album artwork that the API provides, so your browser
-            requests those images from Spotify's servers. Links to Spotify open in a new tab.
+            <strong>Spotify</strong> hosts the album artwork. Daywave looks up the cover of each
+            published edition when it is shown and sends your browser to Spotify's servers for the
+            image; Daywave does not store it. Links to Spotify open in a new tab.
           </li>
         </ul>
+        <p>
+          The footer links to Daywave's profiles on X, Instagram, Threads and Facebook. The site
+          loads nothing from those networks: they only receive your visit if you open a link, and
+          their own privacy policies apply there.
+        </p>
 
         <h2>Spotify player and cookies</h2>
         <p>
-          The Spotify player loads only when you select <span lang="es">«Escuchar acá»</span>. From
-          then on, the content comes from Spotify: Spotify places its own cookies and similar
-          technologies, and lets third parties place cookies on your browser, to collect information
-          about your browsing activity and use it as described in its own policies. Daywave does not
-          read or receive that information. If you have a Spotify session in your browser, the
-          player may use it.
+          The Spotify player loads only when you select “Listen here”. From then on, the content
+          comes from Spotify: Spotify places its own cookies and similar technologies, and lets
+          third parties place cookies on your browser, to collect information about your browsing
+          activity and use it as described in its own policies. Daywave does not read or receive
+          that information. If you have a Spotify session in your browser, the player may use it.
         </p>
         <p>
           <a
@@ -109,13 +120,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
         <h2>Your choices</h2>
         <ul>
-          <li>
-            Don't open the player: <span lang="es">«Escuchar en Spotify»</span> takes you to Spotify
-            instead.
-          </li>
+          <li>Don't open the player: “Listen on Spotify” takes you to Spotify instead.</li>
           <li>Block third-party cookies or delete cookies in your browser settings.</li>
           <li>Manage Spotify's optional cookies from Spotify's cookie settings.</li>
-          <li>Clear this site's data to remove the theme preference.</li>
+          <li>Clear this site's data to remove the theme and language preferences.</li>
         </ul>
 
         <h2>Children</h2>
@@ -132,7 +140,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
         </p>
       } @else {
         <p class="legal-meta">
-          Última actualización: 28 de noviembre de 2026 ·
+          Última actualización: 13 de diciembre de 2026 ·
           <a class="edition-link underline" routerLink="/privacy" hreflang="en" lang="en"
             >Read in English</a
           >
@@ -153,6 +161,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
             <strong>Preferencia de tema.</strong> Si elegís Claro u Oscuro, tu navegador guarda esa
             elección en el almacenamiento local (<code>365-tracks-theme</code>). Nunca sale de tu
             dispositivo. Para quitarla, borrá los datos de este sitio.
+          </li>
+          <li>
+            <strong>Preferencia de idioma.</strong> Si elegís ES o EN, tu navegador guarda esa
+            elección en el almacenamiento local (<code>daywave-language</code>) para abrir el sitio
+            en ese idioma la próxima vez. Nunca sale de tu dispositivo. Si no elegiste, el sitio usa
+            el idioma de la dirección o la configuración de idioma de tu navegador.
           </li>
           <li>
             <strong>Zona horaria.</strong> Para elegir la canción del día, la página envía la zona
@@ -192,11 +206,16 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
             >.
           </li>
           <li>
-            <strong>Spotify</strong> aloja las portadas que entrega la API, así que tu navegador
-            pide esas imágenes a los servidores de Spotify. Los enlaces a Spotify se abren en otra
-            pestaña.
+            <strong>Spotify</strong> aloja las portadas. Daywave busca la portada de cada edición
+            publicada cuando se muestra y tu navegador pide la imagen a los servidores de Spotify;
+            Daywave no la guarda. Los enlaces a Spotify se abren en otra pestaña.
           </li>
         </ul>
+        <p>
+          El pie de página enlaza a los perfiles de Daywave en X, Instagram, Threads y Facebook. El
+          sitio no carga nada de esas redes: solo reciben tu visita si abrís un enlace, y ahí rigen
+          sus propias políticas de privacidad.
+        </p>
 
         <h2>Reproductor de Spotify y cookies</h2>
         <p>
@@ -235,7 +254,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
             Bloquear las cookies de terceros o borrar cookies desde la configuración del navegador.
           </li>
           <li>Administrar las cookies opcionales de Spotify desde su configuración de cookies.</li>
-          <li>Borrar los datos de este sitio para quitar la preferencia de tema.</li>
+          <li>Borrar los datos de este sitio para quitar las preferencias de tema e idioma.</li>
         </ul>
 
         <h2>Menores</h2>

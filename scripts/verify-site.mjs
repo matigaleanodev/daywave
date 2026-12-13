@@ -74,13 +74,24 @@ const variants = [
 
 const page = { status: 200, type: 'text/html', cache: revalidate };
 const edition = '/tracks/2027-01-05';
-const routes = ['/', '/history', edition, '/history/', '/ruta-inexistente'];
+// Una edición extraordinaria inexistente: el Worker la deja con metadatos genéricos en su idioma.
+const extra = '/es/extras/2027-01-05/ext_verificacion';
+const routes = [
+  '/',
+  '/history',
+  edition,
+  extra,
+  '/history/',
+  '/ruta-inexistente',
+  '/en',
+  '/es/history',
+];
 for (const path of routes) {
   // Navegador y lector de enlaces sin cabeceras Sec-Fetch: los dos reciben index.html completo.
   for (const [headers, label] of variants) {
     const response = await check(
       path,
-      path === edition ? { ...page, cache: undefined } : page,
+      path === edition || path === extra ? { ...page, cache: undefined } : page,
       headers,
       label,
     );
@@ -107,6 +118,14 @@ for (const path of routes) {
           `<meta property="og:image" content="${siteUrl}/social-card.png"`,
           '<meta name="twitter:card" content="summary_large_image"',
         ];
+    // Las direcciones con idioma llegan con su `lang` y su canonical sin depender de JavaScript.
+    const language = path.match(/^\/(es|en)(?:\/|$)/)?.[1];
+    if (language) {
+      tags.push(
+        `<html lang="${language === 'es' ? 'es-AR' : 'en'}"`,
+        `<link rel="canonical" href="${siteUrl}${path}"`,
+      );
+    }
     for (const tag of tags) {
       if (!response.body.includes(tag)) failures.push(`${path} (${label}): falta ${tag}`);
     }
@@ -136,6 +155,22 @@ await check('/history', page, reader, 'HEAD', 'HEAD');
 const missing = { status: 404, type: 'text/plain', cache: 'no-store' };
 for (const path of ['/chunk-INEXISTENTE.js', '/fonts/inexistente.woff2']) {
   for (const [headers, label] of variants) await check(path, missing, headers, label);
+}
+
+// /covers solo acepta una fecha, o una fecha y un identificador bajo /covers/extras: cualquier otra
+// ruta es 404 sin consultar a nadie ni cargar la app.
+const noCover = { status: 404, type: 'text/plain', cache: 'public, max-age=300' };
+for (const path of [
+  '/covers',
+  '/covers/nada',
+  '/covers/2027-01-05/extra',
+  '/covers/extras/2027-01-05',
+  '/covers/extras/2027-01-05/_invalida',
+]) {
+  const response = await check(path, noCover);
+  if (response && response.headers['x-robots-tag'] !== 'noindex') {
+    failures.push(`${path}: sin X-Robots-Tag noindex`);
+  }
 }
 
 // Contra el sitio publicado, la API tiene que aceptar su origen por CORS.

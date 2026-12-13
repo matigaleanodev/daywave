@@ -1,4 +1,3 @@
-import { DatePipe, formatDate } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -7,7 +6,6 @@ import {
   DOCUMENT,
   ElementRef,
   inject,
-  LOCALE_ID,
   signal,
   viewChild,
 } from '@angular/core';
@@ -27,6 +25,7 @@ import {
 } from 'rxjs';
 import { BrowserTimeZone } from '../core/browser-time-zone';
 import { HistoryReturn } from '../core/history-return';
+import { I18n } from '../core/i18n/i18n';
 import { loadState } from '../core/load-state';
 import { isPublicationDate } from '../core/track';
 import { TracksApi } from '../core/tracks-api';
@@ -38,7 +37,7 @@ const calendarStart = '2027-01-01';
 
 @Component({
   selector: 'app-track-page',
-  imports: [DatePipe, RouterLink, LaunchArt, TrackFeature],
+  imports: [RouterLink, LaunchArt, TrackFeature],
   templateUrl: './track-page.html',
   styleUrl: './track-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,7 +45,8 @@ const calendarStart = '2027-01-01';
 export class TrackPage {
   private readonly api = inject(TracksApi);
   private readonly document = inject(DOCUMENT);
-  private readonly locale = inject(LOCALE_ID);
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly navigatedInApp = inject(Router).currentNavigation()?.previousNavigation != null;
   private readonly timeZone = inject(BrowserTimeZone);
@@ -61,7 +61,11 @@ export class TrackPage {
   protected readonly announcement = this.publicationAnnouncement.asReadonly();
   protected readonly historyReturn = inject(HistoryReturn);
   protected readonly fromHistory = this.historyReturn.record(
-    this.route.snapshot.paramMap.get('date') ?? '',
+    '/tracks/' + (this.route.snapshot.paramMap.get('date') ?? ''),
+  );
+  /** Keeps the way back in the language chosen on this page. */
+  protected readonly historyUrl = computed(() =>
+    this.fromHistory ? this.i18n.localize(this.fromHistory) : this.i18n.link('/history'),
   );
   private readonly dateChanges = this.route.paramMap.pipe(
     map((params) => params.get('date')),
@@ -203,14 +207,11 @@ export class TrackPage {
                   previouslyUnavailable ||
                   (previousTrackDate && previousTrackDate !== result.data.date)
                 ) {
-                  const date = formatDate(
-                    result.data.date + 'T00:00:00Z',
-                    'longDate',
-                    this.locale,
-                    'UTC',
-                  );
                   this.publicationAnnouncement.set(
-                    `Nueva edición del ${date}: ${result.data.title}`,
+                    this.t().track.newEdition(
+                      this.i18n.formatDate(result.data.date),
+                      result.data.title,
+                    ),
                   );
                 }
                 previousTrackDate = result.data.date;
@@ -221,7 +222,7 @@ export class TrackPage {
                   wasPrelaunch ||
                   (previousTrackDate && !previouslyUnavailable)
                 ) {
-                  this.publicationAnnouncement.set('Todavía no hay canción de hoy');
+                  this.publicationAnnouncement.set(this.t().track.noTrackToday);
                 }
                 previouslyUnavailable = true;
               }

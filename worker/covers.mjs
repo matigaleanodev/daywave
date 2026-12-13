@@ -148,6 +148,8 @@ export function createCoverResolver({
   let token = null;
   let tokenRequest = null;
   let pausedUntil = 0;
+  let rateLimitedUntil = 0;
+  let blockWrite = Promise.resolve();
 
   const remember = (map, key, value) => {
     map.delete(key);
@@ -178,24 +180,33 @@ export function createCoverResolver({
     }
   }
 
-  async function blockedUntil() {
-    if (pausedUntil > now()) return pausedUntil;
+  const isPaused = () => Math.max(pausedUntil, rateLimitedUntil) > now();
+
+  async function blocked() {
+    if (isPaused()) return true;
     const marker = await cacheGet('blocked');
-    const until = Number(marker?.headers.get('X-Until'));
-    if (until > now()) pausedUntil = until;
-    return pausedUntil > now() ? pausedUntil : 0;
+    rateLimitedUntil = Math.max(rateLimitedUntil, Number(marker?.headers.get('X-Until')) || 0);
+    return isPaused();
   }
 
   async function block(response, stage) {
     const until = now() + retryAfterMs(response, now());
-    pausedUntil = Math.max(pausedUntil, until);
     log({
       event: 'cover',
       outcome: 'rate-limited',
       stage,
       retryAfter: Math.round((until - now()) / 1000),
     });
-    await cachePut('blocked', '', until);
+    if (until > rateLimitedUntil) {
+      rateLimitedUntil = until;
+      // Serialize writes from this instance so a shorter marker cannot finish last.
+      blockWrite = blockWrite.then(async () => {
+        const marker = await cacheGet('blocked');
+        rateLimitedUntil = Math.max(rateLimitedUntil, Number(marker?.headers.get('X-Until')) || 0);
+        await cachePut('blocked', '', rateLimitedUntil);
+      });
+      await blockWrite;
+    }
     return unavailable();
   }
 
@@ -205,12 +216,10 @@ export function createCoverResolver({
     return unavailable();
   }
 
-  function spend() {
+  function hasBudget() {
     const since = now() - coverLimits.budgetWindow;
     while (budget.length && budget[0] <= since) budget.shift();
-    if (budget.length >= coverLimits.budget) return false;
-    budget.push(now());
-    return true;
+    return budget.length < coverLimits.budget;
   }
 
   async function requestToken({ id, secret }) {
@@ -253,12 +262,15 @@ export function createCoverResolver({
 
   async function accessToken(secrets) {
     if (token && token.expires > now()) return token;
-    tokenRequest ??= requestToken(secrets).finally(() => {
-      tokenRequest = null;
-    });
-    const result = await tokenRequest;
-    if (result.value) token = result;
-    return result;
+    tokenRequest ??= requestToken(secrets)
+      .then((result) => {
+        if (result.value) token = result;
+        return result;
+      })
+      .finally(() => {
+        tokenRequest = null;
+      });
+    return tokenRequest;
   }
 
   async function fetchTrack(id, accessValue) {
@@ -279,31 +291,36 @@ export function createCoverResolver({
     return outcome;
   };
 
-  async function lookup(id, secrets) {
-    let credential = await accessToken(secrets);
-    if (credential.outcome === 'blocked') return block(credential.response, 'token');
-    if (credential.outcome === 'pause') return pause(credential.reason);
-    if (credential.outcome === 'retry')
-      return failed(id, unavailable(), coverLimits.retryTtl, credential.reason);
+  function overBudget() {
+    log({ event: 'cover', outcome: 'over-budget' });
+    return unavailable(false);
+  }
 
-    if (!spend()) {
-      log({ event: 'cover', outcome: 'over-budget' });
-      return unavailable(false);
-    }
-    if (pausedUntil > now()) return unavailable();
-    let response = await fetchTrack(id, credential.value);
-    if (response?.status === 401) {
-      token = null;
-      credential = await accessToken(secrets);
+  async function lookup(id, secrets) {
+    let response;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (isPaused()) return unavailable();
+      if (!hasBudget()) return overBudget();
+
+      const credential = await accessToken(secrets);
       if (credential.outcome === 'blocked') return block(credential.response, 'token');
-      if (!credential.value) return pause('track-401');
-      if (pausedUntil > now()) return unavailable();
-      response = await fetchTrack(id, credential.value);
-      if (response?.status === 401) {
-        token = null;
-        return pause('track-401');
+      if (isPaused()) return unavailable();
+      if (credential.outcome === 'pause') return pause(credential.reason);
+      if (credential.outcome === 'retry') {
+        if (attempt > 0) return pause('track-401');
+        return failed(id, unavailable(), coverLimits.retryTtl, credential.reason);
       }
+
+      if (!hasBudget()) return overBudget();
+      budget.push(now());
+      response = await fetchTrack(id, credential.value);
+      if (response?.status !== 401) break;
+
+      // A late 401 for an older credential must leave its replacement intact.
+      if (token === credential) token = null;
+      if (attempt > 0 && !isPaused()) return pause('track-401');
     }
+    if (response?.status === 401) return unavailable();
     if (!response) return failed(id, unavailable(), coverLimits.retryTtl, 'track-timeout');
     if (response.status === 429) return block(response, 'track');
     if (response.status === 403) return pause('track-403');
@@ -390,7 +407,7 @@ export function createCoverResolver({
     if (hit) return hit;
     const failure = failures.get(id);
     if (failure && failure.until > now()) return failure.outcome;
-    if (await blockedUntil()) return unavailable();
+    if (await blocked()) return unavailable();
 
     let pending = inflight.get(id);
     if (!pending) {

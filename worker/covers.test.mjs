@@ -559,3 +559,86 @@ test('responses expose no internal detail and redirect only to the image', async
     coverResponse({ kind: 'redirect', url: 'https://evil.example/x', maxAge: 1 }, 'GET'),
   );
 });
+
+for (const lateStatus of [401, 429]) {
+  test(`a late ${lateStatus} preserves the active Retry-After`, async () => {
+    const covers = resolver();
+    editions.set('2027-01-04', published(otherId));
+    let finishTrack;
+    let startTrack;
+    const trackStarted = new Promise((resolve) => (startTrack = resolve));
+    respond(tokenUrl, Response.json(tokenBody()));
+    respond(trackUrl(trackId), () => {
+      startTrack();
+      return new Promise((resolve) => (finishTrack = resolve));
+    });
+    respond(
+      trackUrl(otherId),
+      new Response(null, { status: 429, headers: { 'Retry-After': '600' } }),
+    );
+    const pending = covers.resolve(date, env);
+    await trackStarted;
+    assert.equal((await covers.resolve('2027-01-04', env)).kind, 'unavailable');
+    const before = spotifyCalls().length;
+    finishTrack(new Response(null, { status: lateStatus, headers: { 'Retry-After': '10' } }));
+    assert.equal((await pending).kind, 'unavailable');
+    clock += 599_000;
+    assert.equal((await covers.resolve(date, env)).kind, 'unavailable');
+    assert.equal((await resolver().resolve(date, env)).kind, 'unavailable');
+    assert.equal(spotifyCalls().length, before);
+    clock += 1000;
+    respond(tokenUrl, Response.json(tokenBody('renewed')));
+    respond(trackUrl(trackId), Response.json(spotifyTrack()));
+    assert.equal((await covers.resolve(date, env)).kind, 'redirect');
+  });
+}
+
+test('each track attempt consumes budget, including the retry after a 401', async () => {
+  const covers = resolver();
+  respond(tokenUrl, Response.json(tokenBody()), Response.json(tokenBody('renewed')));
+  for (let index = 0; index < coverLimits.budget; index++) {
+    const day = new Date(Date.UTC(2027, 0, index + 5)).toISOString().slice(0, 10);
+    const id = String(index).padStart(22, '0');
+    editions.set(day, published(id));
+    const responses = [Response.json(spotifyTrack(id))];
+    if (index === 0 || index === coverLimits.budget - 2) {
+      responses.unshift(new Response(null, { status: 401 }));
+    }
+    respond(trackUrl(id), ...responses);
+    const outcome = await covers.resolve(day, env);
+    assert.equal(outcome.kind, index < coverLimits.budget - 2 ? 'redirect' : 'unavailable');
+  }
+  assert.equal(
+    spotifyCalls().filter(({ url }) => url.includes('/v1/tracks/')).length,
+    coverLimits.budget,
+  );
+  assert.equal(spotifyCalls().filter(({ url }) => url === tokenUrl).length, 2);
+});
+
+test('a late 401 reuses the replacement token fetched by another lookup', async () => {
+  const covers = resolver();
+  editions.set('2027-01-04', published(otherId));
+  let finishTrack;
+  let startTrack;
+  const trackStarted = new Promise((resolve) => (startTrack = resolve));
+  respond(tokenUrl, Response.json(tokenBody()), Response.json(tokenBody('renewed')));
+  respond(
+    trackUrl(trackId),
+    () => {
+      startTrack();
+      return new Promise((resolve) => (finishTrack = resolve));
+    },
+    Response.json(spotifyTrack()),
+  );
+  respond(
+    trackUrl(otherId),
+    new Response(null, { status: 401 }),
+    Response.json(spotifyTrack(otherId)),
+  );
+  const pending = covers.resolve(date, env);
+  await trackStarted;
+  assert.equal((await covers.resolve('2027-01-04', env)).kind, 'redirect');
+  finishTrack(new Response(null, { status: 401 }));
+  assert.equal((await pending).kind, 'redirect');
+  assert.equal(spotifyCalls().filter(({ url }) => url === tokenUrl).length, 2);
+});

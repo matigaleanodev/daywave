@@ -15,6 +15,18 @@ import {
   parseTrackResponse,
 } from './track';
 
+/**
+ * A 404 that does not come from the Daywave API itself: API Gateway answers a route it does not
+ * declare yet with `{"message":"Not Found"}` and no Daywave error code.
+ */
+const isGatewayNotFound = (error: HttpErrorResponse): boolean => {
+  if (error.status !== 404) return false;
+  const body: unknown = error.error;
+  if (typeof body !== 'object' || body === null) return true;
+  const inner = (body as Record<string, unknown>)['error'];
+  return typeof inner !== 'object' || inner === null || !('code' in inner);
+};
+
 /** A page with no editions, for an API that does not serve special editions yet. */
 const noExtras = (limit: number): ExtraListResponse => ({
   data: [],
@@ -56,8 +68,8 @@ export class TracksApi {
       map((value) => parseExtraListResponse(value, environment.fixtures)),
       catchError((error: unknown) =>
         error instanceof HttpErrorResponse &&
-        error.status === 404 &&
-        hasApiErrorCode(error.error, 'ROUTE_NOT_FOUND')
+        ((error.status === 404 && hasApiErrorCode(error.error, 'ROUTE_NOT_FOUND')) ||
+          isGatewayNotFound(error))
           ? of(noExtras(limit))
           : throwError(() => error),
       ),
@@ -79,9 +91,10 @@ export class TracksApi {
         }),
         catchError((error: unknown) =>
           error instanceof HttpErrorResponse &&
-          error.status === 404 &&
-          (hasApiErrorCode(error.error, 'EXTRA_NOT_FOUND') ||
-            hasApiErrorCode(error.error, 'ROUTE_NOT_FOUND'))
+          ((error.status === 404 &&
+            (hasApiErrorCode(error.error, 'EXTRA_NOT_FOUND') ||
+              hasApiErrorCode(error.error, 'ROUTE_NOT_FOUND'))) ||
+            isGatewayNotFound(error))
             ? of(null)
             : throwError(() => error),
         ),

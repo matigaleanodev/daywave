@@ -644,7 +644,7 @@ test('a late 401 reuses the replacement token fetched by another lookup', async 
 });
 
 test('a special edition resolves only through its own date and identifier', async () => {
-  const extraId = 'ext_concert';
+  const extraId = 'ext_concert00000';
   const lookups = [];
   const special = resolver({
     findEdition: async (...args) => {
@@ -676,6 +676,6 @@ test('an invalid special edition identifier is rejected before any request', asy
 });
 
 test('a special edition keeps the covers disabled without credentials', async () => {
-  assert.deepEqual(await resolver().resolve(date, {}, 'ext_concert'), { kind: 'unavailable' });
+  assert.deepEqual(await resolver().resolve(date, {}, 'ext_concert00000'), { kind: 'unavailable' });
   assert.deepEqual(calls, []);
 });

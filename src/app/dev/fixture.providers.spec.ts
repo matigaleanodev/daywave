@@ -107,9 +107,11 @@ describe('Fixture HTTP responses', () => {
 
   it('simulates special editions that are missing, failing or not served yet', async () => {
     await expect(
-      firstValueFrom(http.get('/api/extras/2027-02-03/ext_unknown')),
+      firstValueFrom(http.get('/api/extras/2027-02-03/ext_unknown00000')),
     ).rejects.toMatchObject({ status: 404, error: { error: { code: 'EXTRA_NOT_FOUND' } } });
-    await expect(firstValueFrom(http.get('/api/extras/2027-02-30/ext_1'))).rejects.toMatchObject({
+    await expect(
+      firstValueFrom(http.get('/api/extras/2027-02-30/ext_000000000001')),
+    ).rejects.toMatchObject({
       status: 400,
       error: { error: { code: 'INVALID_DATE' } },
     });

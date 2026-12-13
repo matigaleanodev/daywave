@@ -20,7 +20,7 @@ export const sampleTrackWithEditorial = {
 
 export const sampleExtra = {
   date: '2027-01-01',
-  id: 'ext_test1',
+  id: 'ext_test00000001',
   publishAt: '2027-01-01T18:00:00.000Z',
   title: 'Test special track',
   artist: 'Test special artist',

@@ -69,7 +69,7 @@ const fixtureTracks: readonly Track[] = Array.from({ length: 35 }, (_, index) =>
 export const fixtureExtras: readonly Extra[] = [
   {
     date: '2027-02-03',
-    id: 'ext_fixture2',
+    id: 'ext_fixture00002',
     publishAt: '2027-02-03T21:30:00.000Z',
     title: 'Edición extraordinaria con un título largo para revisar cortes de línea',
     artist: 'Conjunto Ficticio',
@@ -82,7 +82,7 @@ export const fixtureExtras: readonly Extra[] = [
   },
   {
     date: '2027-02-03',
-    id: 'ext_fixture1',
+    id: 'ext_fixture00001',
     publishAt: '2027-02-03T15:00:00.000Z',
     title: 'Canción extraordinaria',
     artist: 'Artista invitada',
@@ -96,7 +96,7 @@ export const fixtureExtras: readonly Extra[] = [
   },
   {
     date: '2027-01-03',
-    id: 'ext_fixture0',
+    id: 'ext_fixture00000',
     publishAt: '2027-01-03T12:00:00.000Z',
     title: 'Ñandú extraordinario',
     artist: 'Café Señal',

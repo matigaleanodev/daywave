@@ -25,48 +25,48 @@ describe('historyRows', () => {
   it('puts each special edition above the daily edition of its date', () => {
     const rows = historyRows(
       { status: 'ready', tracks: [daily('2027-01-03'), daily('2027-01-02')], nextCursor: null },
-      ready([extra('2027-01-02', 'ext_a'), extra('2027-01-03', 'ext_b')]),
+      ready([extra('2027-01-02', 'ext_aaaaaaaaaaaa'), extra('2027-01-03', 'ext_bbbbbbbbbbbb')]),
     );
     expect(paths(rows)).toEqual([
-      '/extras/2027-01-03/ext_b',
+      '/extras/2027-01-03/ext_bbbbbbbbbbbb',
       '/tracks/2027-01-03',
-      '/extras/2027-01-02/ext_a',
+      '/extras/2027-01-02/ext_aaaaaaaaaaaa',
       '/tracks/2027-01-02',
     ]);
-    expect(rows[0]).toMatchObject({ kind: 'extra', extraId: 'ext_b' });
+    expect(rows[0]).toMatchObject({ kind: 'extra', extraId: 'ext_bbbbbbbbbbbb' });
   });
 
   it('orders the special editions of one date from the latest instant', () => {
     const rows = historyRows(
       { status: 'ready', tracks: [daily('2027-02-03')], nextCursor: null },
       ready([
-        extra('2027-02-03', 'ext_early', '2027-02-03T15:00:00.000Z'),
-        extra('2027-02-03', 'ext_late', '2027-02-03T21:30:00.000Z'),
+        extra('2027-02-03', 'ext_early0000000', '2027-02-03T15:00:00.000Z'),
+        extra('2027-02-03', 'ext_late00000000', '2027-02-03T21:30:00.000Z'),
       ]),
     );
     expect(paths(rows)).toEqual([
-      '/extras/2027-02-03/ext_late',
-      '/extras/2027-02-03/ext_early',
+      '/extras/2027-02-03/ext_late00000000',
+      '/extras/2027-02-03/ext_early0000000',
       '/tracks/2027-02-03',
     ]);
   });
 
   it('keeps a special edition older than the loaded days for a later page', () => {
     const tracks = [daily('2027-01-05')];
-    const extras = ready([extra('2027-01-02', 'ext_old')]);
+    const extras = ready([extra('2027-01-02', 'ext_old000000000')]);
     expect(paths(historyRows({ status: 'ready', tracks, nextCursor: 'next' }, extras))).toEqual([
       '/tracks/2027-01-05',
     ]);
     expect(paths(historyRows({ status: 'ready', tracks, nextCursor: null }, extras))).toEqual([
       '/tracks/2027-01-05',
-      '/extras/2027-01-02/ext_old',
+      '/extras/2027-01-02/ext_old000000000',
     ]);
   });
 
   it('shows a special edition on a day without daily edition and without days at all', () => {
     expect(
       paths(historyRows({ status: 'ready', tracks: [], nextCursor: null }, ready([sampleExtra]))),
-    ).toEqual(['/extras/2027-01-01/ext_test1']);
+    ).toEqual(['/extras/2027-01-01/ext_test00000001']);
     expect(
       paths(historyRows({ status: 'loading', tracks: [], nextCursor: null }, ready([sampleExtra]))),
     ).toEqual([]);
@@ -151,10 +151,10 @@ describe('Special edition pages', () => {
 
     expect(links()).toEqual([
       '/tracks/2027-01-02',
-      '/extras/2027-01-01/ext_test1',
+      '/extras/2027-01-01/ext_test00000001',
       '/tracks/2027-01-01',
     ]);
-    const row = root().querySelector('a[href="/extras/2027-01-01/ext_test1"]')!;
+    const row = root().querySelector('a[href="/extras/2027-01-01/ext_test00000001"]')!;
     expect(row.textContent).toContain(sampleExtra.title);
     expect(row.textContent).toContain('Edición extraordinaria');
     expect(row.querySelector('[data-folio]')).toBeNull();
@@ -180,26 +180,28 @@ describe('Special edition pages', () => {
     retry!.click();
     extrasRequest().flush(extrasBody([sampleExtra]));
     harness.detectChanges();
-    expect(links()).toEqual(['/extras/2027-01-01/ext_test1', '/tracks/2027-01-01']);
+    expect(links()).toEqual(['/extras/2027-01-01/ext_test00000001', '/tracks/2027-01-01']);
     expect(text()).not.toContain('No pudimos cargar las ediciones extraordinarias.');
   });
 
   it('reads every page of special editions before showing them', async () => {
     await harness.navigateByUrl('/history');
     historyRequest().flush({ data: [sampleTrack], pagination: { limit: 30, nextCursor: null } });
-    extrasRequest().flush(extrasBody([extra('2027-01-01', 'ext_b')], 'more'));
-    extrasRequest('more').flush(extrasBody([extra('2027-01-01', 'ext_a', '2027-01-01T10:00:00Z')]));
+    extrasRequest().flush(extrasBody([extra('2027-01-01', 'ext_bbbbbbbbbbbb')], 'more'));
+    extrasRequest('more').flush(
+      extrasBody([extra('2027-01-01', 'ext_aaaaaaaaaaaa', '2027-01-01T10:00:00Z')]),
+    );
     harness.detectChanges();
     expect(links()).toEqual([
-      '/extras/2027-01-01/ext_b',
-      '/extras/2027-01-01/ext_a',
+      '/extras/2027-01-01/ext_bbbbbbbbbbbb',
+      '/extras/2027-01-01/ext_aaaaaaaaaaaa',
       '/tracks/2027-01-01',
     ]);
   });
 
   it('opens a special edition from its direct link with both notes per language', async () => {
-    await harness.navigateByUrl('/extras/2027-01-01/ext_test1');
-    detailRequest('2027-01-01', 'ext_test1').flush({ data: sampleExtra });
+    await harness.navigateByUrl('/extras/2027-01-01/ext_test00000001');
+    detailRequest('2027-01-01', 'ext_test00000001').flush({ data: sampleExtra });
     harness.detectChanges();
     expect(text()).toContain(sampleExtra.title);
     expect(text()).toContain('Edición extraordinaria');
@@ -209,7 +211,7 @@ describe('Special edition pages', () => {
     expect(root().querySelector('time')?.dateTime).toBe('2027-01-01');
     expect(root().querySelector('.edition-back a')?.getAttribute('href')).toBe('/history');
 
-    await harness.navigateByUrl('/en/extras/2027-01-01/ext_test1');
+    await harness.navigateByUrl('/en/extras/2027-01-01/ext_test00000001');
     harness.detectChanges();
     expect(text()).toContain('Special edition');
     expect(text()).toContain(sampleExtra.descriptionEn);
@@ -217,8 +219,8 @@ describe('Special edition pages', () => {
   });
 
   it('reports an unknown special edition and an invalid address', async () => {
-    await harness.navigateByUrl('/extras/2027-01-01/ext_missing');
-    detailRequest('2027-01-01', 'ext_missing').flush(apiError('EXTRA_NOT_FOUND'), {
+    await harness.navigateByUrl('/extras/2027-01-01/ext_missing00000');
+    detailRequest('2027-01-01', 'ext_missing00000').flush(apiError('EXTRA_NOT_FOUND'), {
       status: 404,
       statusText: 'Not Found',
     });
@@ -227,7 +229,7 @@ describe('Special edition pages', () => {
       'No encontramos esta edición extraordinaria',
     );
 
-    await harness.navigateByUrl('/extras/2027-02-30/ext_test1');
+    await harness.navigateByUrl('/extras/2027-02-30/ext_test00000001');
     harness.detectChanges();
     http.expectNone((req) => req.url.includes('/extras/'));
     expect(text()).toContain('Revisá la dirección');
@@ -239,8 +241,8 @@ describe('Special edition pages', () => {
   });
 
   it('retries a special edition that failed to load', async () => {
-    await harness.navigateByUrl('/extras/2027-01-01/ext_test1');
-    detailRequest('2027-01-01', 'ext_test1').flush(apiError('INTERNAL_ERROR'), {
+    await harness.navigateByUrl('/extras/2027-01-01/ext_test00000001');
+    detailRequest('2027-01-01', 'ext_test00000001').flush(apiError('INTERNAL_ERROR'), {
       status: 500,
       statusText: 'Server Error',
     });
@@ -248,7 +250,7 @@ describe('Special edition pages', () => {
     expect(text()).toContain('No pudimos cargar la edición extraordinaria');
     root().querySelector('button')!.click();
     harness.detectChanges();
-    detailRequest('2027-01-01', 'ext_test1').flush({ data: sampleExtra });
+    detailRequest('2027-01-01', 'ext_test00000001').flush({ data: sampleExtra });
     harness.detectChanges();
     expect(text()).toContain(sampleExtra.title);
   });
@@ -258,9 +260,11 @@ describe('Special edition pages', () => {
     historyRequest().flush({ data: [sampleTrack], pagination: { limit: 30, nextCursor: null } });
     extrasRequest().flush(extrasBody([sampleExtra]));
     harness.detectChanges();
-    root().querySelector<HTMLAnchorElement>('a[href="/extras/2027-01-01/ext_test1"]')!.click();
+    root()
+      .querySelector<HTMLAnchorElement>('a[href="/extras/2027-01-01/ext_test00000001"]')!
+      .click();
     await harness.fixture.whenStable();
-    detailRequest('2027-01-01', 'ext_test1').flush({ data: sampleExtra });
+    detailRequest('2027-01-01', 'ext_test00000001').flush({ data: sampleExtra });
     harness.detectChanges();
     await harness.fixture.whenStable();
     expect(text()).toContain('Volver al historial');
@@ -268,7 +272,7 @@ describe('Special edition pages', () => {
     root().querySelector<HTMLAnchorElement>('.edition-back a')!.click();
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(links()).toEqual(['/extras/2027-01-01/ext_test1', '/tracks/2027-01-01']);
+    expect(links()).toEqual(['/extras/2027-01-01/ext_test00000001', '/tracks/2027-01-01']);
     http.expectNone((req) => req.url.endsWith('/tracks') || req.url.endsWith('/extras'));
   });
 });

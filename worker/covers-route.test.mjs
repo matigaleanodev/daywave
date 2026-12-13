@@ -159,7 +159,7 @@ test('other methods are rejected', async () => {
   assert.deepEqual(seen, []);
 });
 
-const extraId = 'ext_concert';
+const extraId = 'ext_concert00000';
 const extraUrl = (day, id = extraId) => `${config.apiBaseUrl}/extras/${day}/${id}`;
 const extra = {
   ...edition,
@@ -210,7 +210,7 @@ test('a special edition that is not public, or answers for another one, never re
   respond(
     'GET',
     extraUrl('2027-01-09'),
-    Response.json({ data: { ...extra, date: '2027-01-09', id: 'ext_other' } }),
+    Response.json({ data: { ...extra, date: '2027-01-09', id: 'ext_other0000000' } }),
   );
   assert.equal(
     (await instances.on.dispatchFetch(`${site}/covers/extras/2027-01-09/${extraId}`)).status,
@@ -227,6 +227,11 @@ test('a special edition route accepts only a date and a valid identifier', async
     `/covers/extras/${date}/_bad`,
     `/covers/extras/${date}/${extraId}/more`,
     `/covers/extras/${date}/ext%2F..`,
+    // Ids the public API rejects with 400: answered here as 404 without asking it.
+    `/covers/extras/${date}/abc`,
+    `/covers/extras/${date}/ext_short`,
+    `/covers/extras/${date}/ext_0123456789abc`,
+    `/covers/extras/${date}/ext_0123.56789ab`,
   ]) {
     const response = await instances.on.dispatchFetch(site + path);
     assert.equal(response.status, 404, path);

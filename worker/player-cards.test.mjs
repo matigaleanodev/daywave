@@ -359,7 +359,7 @@ test('inherited object keys are not legal pages', async () => {
   }
 });
 
-const extraId = 'ext_concert';
+const extraId = 'ext_concert00000';
 const extra = { ...track, id: extraId, publishAt: `${date}T18:00:00.000Z` };
 function mockExtra(day, status, body, id = extraId) {
   upstream.set(`${config.apiBaseUrl}/extras/${day}/${id}`, Response.json(body, { status }));
@@ -405,7 +405,7 @@ test('a special edition that is not public or answers for another one stays gene
   assert.doesNotMatch(body, /twitter:player|We picked it/);
   assert.match(body, /summary_large_image/);
 
-  mockExtra(date, 200, { data: { ...extra, id: 'ext_other' } });
+  mockExtra(date, 200, { data: { ...extra, id: 'ext_other0000000' } });
   body = await (await request(`/extras/${date}/${extraId}`)).text();
   assert.doesNotMatch(body, /twitter:player/);
 

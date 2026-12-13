@@ -39,6 +39,27 @@ describe('TracksApi special editions', () => {
     expect(next).toHaveBeenCalledWith({ data: [], pagination: { limit: 100, nextCursor: null } });
   });
 
+  it.each([{ message: 'Not Found' }, null, '<html>Not Found</html>'])(
+    'reads the API Gateway 404 of an undeclared route (%j) as an empty list',
+    (body) => {
+      const next = vi.fn();
+      const error = vi.fn();
+      api().extras().subscribe({ next, error });
+      http.expectOne(base + '?limit=100').flush(body, { status: 404, statusText: 'Not Found' });
+      expect(error).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledWith({ data: [], pagination: { limit: 100, nextCursor: null } });
+    },
+  );
+
+  it('propagates a Daywave 404 with another code', () => {
+    const error = vi.fn();
+    api().extras().subscribe({ error });
+    http
+      .expectOne(base + '?limit=100')
+      .flush(apiError('INTERNAL_ERROR'), { status: 404, statusText: 'Not Found' });
+    expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 404 }));
+  });
+
   it.each([
     [400, 'INVALID_QUERY_PARAMETER'],
     [500, 'INTERNAL_ERROR'],
@@ -70,17 +91,26 @@ describe('TracksApi special editions', () => {
     },
   );
 
+  it('maps the API Gateway 404 of an undeclared route to a special edition that is not public', () => {
+    const next = vi.fn();
+    api().extra(sampleExtra.date, sampleExtra.id).subscribe(next);
+    http
+      .expectOne(base + '/' + sampleExtra.date + '/' + sampleExtra.id)
+      .flush({ message: 'Not Found' }, { status: 404, statusText: 'Not Found' });
+    expect(next).toHaveBeenCalledWith(null);
+  });
+
   it('rejects a response for another edition', () => {
     const error = vi.fn();
     api().extra(sampleExtra.date, sampleExtra.id).subscribe({ error });
     http
       .expectOne(base + '/' + sampleExtra.date + '/' + sampleExtra.id)
-      .flush({ data: { ...sampleExtra, id: 'ext_other' } });
+      .flush({ data: { ...sampleExtra, id: 'ext_other0000000' } });
     expect(error).toHaveBeenCalledOnce();
   });
 
   it.each([
-    ['2027-02-30', 'ext_1'],
+    ['2027-02-30', 'ext_000000000001'],
     ['2027-01-01', '../tracks'],
     ['2027-01-01', ''],
     ['2027-01-01', '-leading'],
@@ -97,9 +127,12 @@ describe('special edition boundary', () => {
     expect(parseExtraResponse({ data: sampleExtra })).toEqual({ data: sampleExtra });
     expect(isExtra(sampleExtra)).toBe(true);
     expect(isExtra(sampleTrack)).toBe(false);
-    expect(extraPath(sampleExtra)).toBe('/extras/2027-01-01/ext_test1');
-    expect(isExtraId('ext_01J.a-b')).toBe(true);
-    expect(isExtraId('a'.repeat(101))).toBe(false);
+    expect(extraPath(sampleExtra)).toBe('/extras/2027-01-01/ext_test00000001');
+    expect(isExtraId('ext_01J-a_b9xYzQ')).toBe(true);
+    // Same pattern as the API: `ext_` and 12 base64url characters, nothing else.
+    for (const id of ['ext_01J.a-b', 'abc', 'ext_short', 'ext_0123456789abc', 'EXT_0123456789ab']) {
+      expect(isExtraId(id)).toBe(false);
+    }
   });
 
   it.each([

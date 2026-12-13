@@ -94,7 +94,7 @@ export function isPublicationDate(value: string): boolean {
 
 /** The segment after `#` in the edition key, as the public API validates it. */
 export function isExtraId(value: unknown): value is string {
-  return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(value);
+  return typeof value === 'string' && /^ext_[A-Za-z0-9_-]{12}$/.test(value);
 }
 
 /** Path of a special edition below the language prefix. */

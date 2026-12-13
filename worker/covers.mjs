@@ -7,7 +7,7 @@ const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const TRACK_URL = 'https://api.spotify.com/v1/tracks/';
 const spotifyId = /^[A-Za-z0-9]{22}$/;
 /** Identificador público de una edición extraordinaria, igual que lo valida la API. */
-export const extraIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+export const extraIdPattern = /^ext_[A-Za-z0-9_-]{12}$/;
 const imageHost = /^(?:i\.scdn\.co|image-cdn-[a-z]{2}\.spotifycdn\.com)$/;
 const preferredWidth = 640;
 

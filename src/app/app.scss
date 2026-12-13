@@ -15,8 +15,8 @@ main {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  // At 320 px the three items need 290 px of a 288 px row: the gap closes just enough there and
-  // is back to 0.75rem from 340 px on, so wider headers do not change.
+  // The gap closes on the narrowest screens and is back to 0.75rem from 340 px on. When the brand,
+  // the navigation and the tools do not fit in one row, the tools move to a second row on the end.
   gap: 0 clamp(0.375rem, 0.375rem + (100vw - 20rem) * 0.3, 0.75rem);
   min-height: 4rem;
   border-bottom: 1px solid var(--rule);
@@ -57,6 +57,43 @@ nav a {
 }
 
 nav a:is(:hover, [aria-current]) {
+  text-decoration: underline var(--accent) 2px;
+  text-underline-offset: 0.38em;
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+
+.language-switch {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.language-switch a {
+  display: grid;
+  place-items: center;
+  min-width: 2.25rem;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.language-switch a:hover {
+  color: var(--foreground);
+  background: var(--hover-surface);
+}
+
+.language-switch a[aria-current] {
+  color: var(--foreground);
   text-decoration: underline var(--accent) 2px;
   text-underline-offset: 0.38em;
 }
@@ -122,11 +159,8 @@ main {
   font-size: 0.85rem;
 }
 
-:host:has(.edition-launch) {
-  nav,
-  .site-footer {
-    display: none;
-  }
+:host:has(.edition-launch) nav {
+  display: none;
 }
 
 @media (width >= 46rem) {
@@ -142,5 +176,8 @@ main {
 @media (forced-colors: active) {
   .theme-control {
     border: 1px solid ButtonText;
+  }
+  .language-switch a[aria-current] {
+    text-decoration-color: LinkText;
   }
 }

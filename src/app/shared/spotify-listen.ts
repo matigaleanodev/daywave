@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   linkedSignal,
   signal,
 } from '@angular/core';
 import { SpotifyEmbedFrame, type SpotifyEmbedState } from './spotify-embed-frame';
 import { isSpotifyUri } from './spotify-players';
+import { I18n } from '../core/i18n/i18n';
 
 let nextId = 0;
 
@@ -19,11 +21,12 @@ let nextId = 0;
   selector: 'app-spotify-listen',
   host: { class: 'contents' },
   template: `
+    @let text = i18n.t().player;
     @if (valid()) {
       <button
         [class]="appearance() === 'button' ? 'listen-here' : 'listen-link edition-link'"
         type="button"
-        [attr.aria-label]="(open() ? 'Ocultar reproductor: ' : 'Escuchar acá: ') + subject()"
+        [attr.aria-label]="(open() ? text.hide : text.listenHere) + ': ' + subject()"
         [attr.aria-expanded]="open()"
         [attr.aria-controls]="panelId"
         (click)="toggle()"
@@ -46,14 +49,14 @@ let nextId = 0;
             }
           </svg>
         }
-        {{ open() ? 'Ocultar reproductor' : 'Escuchar acá' }}
+        {{ open() ? text.hide : text.listenHere }}
       </button>
       <p class="sr-only" role="status">{{ announcement() }}</p>
       <div class="listen-panel" [id]="panelId" [hidden]="!open()">
         @if (open()) {
           <app-spotify-embed-frame
             [uri]="uri()"
-            [label]="'Reproductor de Spotify: ' + subject()"
+            [label]="text.frame(subject())"
             [height]="height()"
             [url]="url()"
             (stateChange)="state.set($event)"
@@ -144,6 +147,7 @@ export class SpotifyListen {
   readonly url = input.required<string>();
   readonly height = input<152 | 352>(152);
   readonly appearance = input<'button' | 'link'>('button');
+  protected readonly i18n = inject(I18n);
   protected readonly panelId = `spotify-player-${nextId++}`;
   protected readonly valid = computed(() => isSpotifyUri(this.uri()));
   /** Closes again when the edition changes, so a reused view never keeps the previous song. */
@@ -152,11 +156,8 @@ export class SpotifyListen {
   protected readonly announcement = computed(() => {
     if (!this.open()) return '';
     const state = this.state();
-    return state === 'ready'
-      ? 'Reproductor de Spotify listo.'
-      : state === 'error'
-        ? ''
-        : 'Cargando el reproductor…';
+    const text = this.i18n.t().player;
+    return state === 'ready' ? text.ready : state === 'error' ? '' : text.loading;
   });
 
   protected toggle(): void {

@@ -9,7 +9,10 @@ export interface Track {
   readonly selectionCriterion: string;
   readonly createdAt: string;
   readonly coverUrl?: string;
+  /** Editorial note in Spanish. */
   readonly description?: string;
+  /** Editorial note in English. Older API versions only send it on `GET /tracks/:date`. */
+  readonly descriptionEn?: string;
 }
 
 export interface TrackResponse {
@@ -87,7 +90,8 @@ function parseTrack(value: unknown, fixtures: boolean): Track {
     !isPublicationDate(value['createdAt'].slice(0, 10)) ||
     !Number.isFinite(Date.parse(value['createdAt'])) ||
     (value['coverUrl'] !== undefined && !isImageUrl(value['coverUrl'], fixtures)) ||
-    (value['description'] !== undefined && typeof value['description'] !== 'string')
+    (value['description'] !== undefined && typeof value['description'] !== 'string') ||
+    (value['descriptionEn'] !== undefined && typeof value['descriptionEn'] !== 'string')
   ) {
     throw new Error('Invalid track response');
   }

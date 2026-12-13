@@ -1,74 +1,90 @@
-<a class="skip-link" [attr.href]="skipHref()" (click)="skipToContent($event, content)"
-  >Saltar al contenido</a
->
+@let text = t();
+<a class="skip-link" [attr.href]="skipHref()" (click)="skipToContent($event, content)">{{
+  text.shell.skip
+}}</a>
 <header class="site-header">
-  <a class="wordmark" routerLink="/" aria-label="Daywave, inicio">
+  <a class="wordmark" [routerLink]="i18n.link('/')" [attr.aria-label]="text.shell.home">
     <svg class="brand-record" viewBox="0 0 120 120" aria-hidden="true">
       <use href="daywave-mark.svg#record" />
     </svg>
     daywave
   </a>
-  <nav aria-label="Navegación principal">
+  <nav [attr.aria-label]="text.shell.navigation">
     @let historyOrigin = historyReturn.detailOriginUrl();
     <a
-      routerLink="/"
+      [routerLink]="i18n.link('/')"
       routerLinkActive="active"
       [routerLinkActiveOptions]="navMatch"
       ariaCurrentWhenActive="page"
-      >Hoy</a
+      >{{ text.shell.today }}</a
     >
     <a
-      [routerLink]="historyOrigin ?? '/history'"
+      [routerLink]="historyOrigin ?? i18n.link('/history')"
       [info]="historyOrigin ? historyReturn : undefined"
       [scroll]="historyOrigin ? 'manual' : undefined"
       routerLinkActive="active"
       [routerLinkActiveOptions]="navMatch"
       #historyActive="routerLinkActive"
       [attr.aria-current]="historyActive.isActive ? 'page' : historyOrigin ? 'location' : null"
-      >Historial</a
+      >{{ text.shell.history }}</a
     >
   </nav>
-  <label
-    class="theme-control relative size-11 shrink-0 place-items-center text-accent"
-    title="Tema visual"
-  >
-    <svg
-      class="size-[1.125rem]"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.7"
-      aria-hidden="true"
+  <div class="header-tools">
+    <ul class="language-switch" role="list" [attr.aria-label]="text.shell.language">
+      @for (option of languages(); track option.language) {
+        <li>
+          <a
+            [routerLink]="option.url"
+            [attr.hreflang]="option.language"
+            [attr.lang]="option.language"
+            [attr.aria-label]="option.name"
+            [attr.aria-current]="option.language === i18n.language() ? 'true' : null"
+            (click)="chooseLanguage(option.language, $event)"
+            >{{ option.language.toUpperCase() }}</a
+          >
+        </li>
+      }
+    </ul>
+    <label
+      class="theme-control relative size-11 shrink-0 place-items-center text-accent"
+      [title]="text.shell.theme"
     >
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />
-    </svg>
-    <select
-      #themeSelect
-      class="absolute inset-0 size-full opacity-0"
-      aria-label="Tema visual"
-      [value]="theme()"
-      (change)="changeTheme(themeSelect.value)"
-    >
-      <option value="system">Sistema</option>
-      <option value="light">Claro</option>
-      <option value="dark">Oscuro</option>
-    </select>
-  </label>
+      <svg
+        class="size-[1.125rem]"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />
+      </svg>
+      <select
+        #themeSelect
+        class="absolute inset-0 size-full opacity-0"
+        [attr.aria-label]="text.shell.theme"
+        [value]="theme()"
+        (change)="changeTheme(themeSelect.value)"
+      >
+        <option value="system">{{ text.shell.themeSystem }}</option>
+        <option value="light">{{ text.shell.themeLight }}</option>
+        <option value="dark">{{ text.shell.themeDark }}</option>
+      </select>
+    </label>
+  </div>
 </header>
 @if (fixtures) {
-  <aside class="fixture-banner" role="note">
-    Demostración local. Canciones y portadas ficticias; no son selecciones publicadas.
-  </aside>
+  <aside class="fixture-banner" role="note">{{ text.shell.fixtureBanner }}</aside>
 }
 <main #content id="content" tabindex="-1"><router-outlet /></main>
 <footer class="site-footer">
-  <p>Daywave · Una canción compartida cada día.</p>
+  <p>{{ text.shell.tagline }}</p>
+  <app-social-links />
   <p class="footer-links">
-    <a routerLink="/privacidad">Privacidad</a> · <a routerLink="/terminos">Términos</a> ·
-    <span lang="en"
-      ><a routerLink="/privacy" hreflang="en">Privacy</a> ·
-      <a routerLink="/terms" hreflang="en">Terms</a></span
-    >
+    <a routerLink="/privacidad" hreflang="es" lang="es">Privacidad</a> ·
+    <a routerLink="/terminos" hreflang="es" lang="es">Términos</a> ·
+    <a routerLink="/privacy" hreflang="en" lang="en">Privacy</a> ·
+    <a routerLink="/terms" hreflang="en" lang="en">Terms</a>
   </p>
 </footer>

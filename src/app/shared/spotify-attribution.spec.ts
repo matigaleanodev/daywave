@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { spanishBrowser } from '../testing/languages';
 import { SpotifyAttribution } from './spotify-attribution';
 
 describe('SpotifyAttribution', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [spanishBrowser] }));
+
   it('draws the full Spotify logo as decoration and names the source for screen readers', () => {
     const fixture = TestBed.createComponent(SpotifyAttribution);
     fixture.detectChanges();

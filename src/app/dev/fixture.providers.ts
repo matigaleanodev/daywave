@@ -12,12 +12,29 @@ import { delay, mergeMap, of, throwError, timer } from 'rxjs';
 import { isPublicationDate } from '../core/track';
 import type { ErrorResponse, Track, TrackListResponse, TrackResponse } from '../core/track';
 
+/** Synthetic editions that cover long, accented and non-Latin text in both languages. */
+const fixtureVariants: readonly Partial<Track>[] = [
+  {
+    title: 'Una ventana abierta',
+    description: 'Esta es una muestra ficticia para explorar la interfaz.',
+    descriptionEn: 'This is a fictional sample to explore the interface.',
+  },
+  {
+    title: 'Una canción con un título larguísimo para revisar cortes de línea en pantallas chicas',
+    artist: 'Orquesta Imaginaria de Prueba y sus Invitados Especiales',
+  },
+  { description: 'Solo hay nota en español para revisar el respaldo en inglés.' },
+  { title: 'Ñandú, acentos & «comillas»', artist: 'Café Señal', album: 'Él/Ella' },
+  { descriptionEn: 'Only the English note exists, to check the Spanish fallback.' },
+  { title: '夜明けのうた', artist: 'Ансамбль примеров', album: 'Ἀρχή' },
+];
+
 const fixtureTracks: readonly Track[] = Array.from({ length: 35 }, (_, index) => {
   const date = new Date(Date.UTC(2027, 1, 4 - index)).toISOString().slice(0, 10);
   const spotifyTrackId = 'fixture-track-' + (index + 1);
   return {
     date,
-    title: index === 0 ? 'Una ventana abierta' : 'Estudio sonoro ' + (index + 1),
+    title: 'Estudio sonoro ' + (index + 1),
     artist: 'Artista de ejemplo',
     album: 'Sesiones de desarrollo',
     releaseYear: 1999,
@@ -25,12 +42,13 @@ const fixtureTracks: readonly Track[] = Array.from({ length: 35 }, (_, index) =>
     spotifyUrl: 'https://open.spotify.com/track/' + spotifyTrackId,
     selectionCriterion: 'development-fixture',
     createdAt: date + 'T00:00:00.000Z',
-    ...(index % 2 === 0
-      ? {
-          coverUrl: '/fixtures/cover.svg',
-          description: 'Esta es una muestra ficticia para explorar la interfaz.',
-        }
-      : {}),
+    ...(index % 2 === 0 && { coverUrl: '/fixtures/cover.svg' }),
+    ...(index >= fixtureVariants.length &&
+      index % 2 === 0 && {
+        description: 'Esta es una muestra ficticia para explorar la interfaz.',
+        descriptionEn: 'This is a fictional sample to explore the interface.',
+      }),
+    ...fixtureVariants[index],
   };
 });
 

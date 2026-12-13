@@ -17,6 +17,7 @@ import { ActivatedRoute, NavigationStart, Router, RouterLink, Scroll } from '@an
 import { exhaustMap, filter, scan, startWith, Subject, take } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { HistoryReturn, type HistoryState } from '../core/history-return';
+import { I18n } from '../core/i18n/i18n';
 import { loadState } from '../core/load-state';
 import { TracksApi } from '../core/tracks-api';
 import { AlbumCover } from '../shared/album-cover';
@@ -24,8 +25,6 @@ import { SpotifyAttribution } from '../shared/spotify-attribution';
 import { SpotifyListen } from '../shared/spotify-listen';
 import type { Track } from '../core/track';
 
-const dateFormat = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long', timeZone: 'UTC' });
-const monthFormat = new Intl.DateTimeFormat('es-AR', { month: 'long', timeZone: 'UTC' });
 const initialState: HistoryState = {
   status: 'loading',
   tracks: [],
@@ -78,6 +77,8 @@ export class HistoryPage {
   private readonly scroller = inject(ViewportScroller);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly historyReturn = inject(HistoryReturn);
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly origin = this.historyReturn.restore();
   private readonly initial = this.origin?.state ?? initialState;
   private readonly requests = new Subject<string | null>();
@@ -88,7 +89,7 @@ export class HistoryPage {
   private readonly queryParams = toSignal(this.route.queryParams, { requireSync: true });
   protected readonly playlistHref = computed(() =>
     this.router.serializeUrl(
-      this.router.createUrlTree(['/history'], {
+      this.router.createUrlTree([this.i18n.link('/history')], {
         queryParams: this.queryParams(),
         fragment: 'playlists',
       }),
@@ -146,21 +147,18 @@ export class HistoryPage {
     return Array.from(months, ([key, tracks]) => ({
       key,
       year: key.slice(0, 4),
-      label: monthFormat.format(new Date(key + '-01T00:00:00Z')),
+      label: this.i18n.formatDate(key + '-01', 'month'),
       tracks,
     }));
   });
 
   protected readonly paginationAnnouncement = computed(() => {
     const { status, tracks, nextCursor, addedCount: count } = this.state();
-    if (nextCursor !== null && status === 'loading') return 'Cargando más canciones…';
+    const text = this.t().history;
+    if (nextCursor !== null && status === 'loading') return text.loadingMore;
     if (status !== 'ready') return '';
-    const added =
-      count === 1 ? 'Se agregó 1 canción.' : count ? `Se agregaron ${count} canciones.` : '';
-    const end =
-      nextCursor === null && (tracks.length || count !== null)
-        ? 'Llegaste al final del historial.'
-        : '';
+    const added = count ? text.added(count) : '';
+    const end = nextCursor === null && (tracks.length || count !== null) ? text.end : '';
     return [added, end].filter(Boolean).join(' ');
   });
 
@@ -215,7 +213,7 @@ export class HistoryPage {
   }
 
   protected dateLabel(date: string): string {
-    return dateFormat.format(new Date(date));
+    return this.i18n.formatDate(date);
   }
 
   protected jumpToPlaylists(event: MouseEvent): void {

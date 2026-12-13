@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { I18n } from '../core/i18n/i18n';
 import { VinylRecord } from './vinyl-record';
 
 /** Prelaunch artwork: the Daywave sleeve of edition 001 with its record, which rolls out and settles. */
@@ -9,7 +10,7 @@ import { VinylRecord } from './vinyl-record';
   template: `<span class="folio">001</span>
     <span class="sleeve"><span class="wordmark">daywave</span></span>
     <span class="record">
-      <app-vinyl-record label="DAYWAVE · EDICIÓN 001 · 1 DE ENERO DE 2027 · " number="001" />
+      <app-vinyl-record [label]="i18n.t().edition.launchSleeve" number="001" />
     </span>`,
   styles: `
     :host {
@@ -115,4 +116,6 @@ import { VinylRecord } from './vinyl-record';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LaunchArt {}
+export class LaunchArt {
+  protected readonly i18n = inject(I18n);
+}

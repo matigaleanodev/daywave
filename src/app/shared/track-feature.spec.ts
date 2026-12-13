@@ -2,6 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment';
 import { SongPlayback } from './spotify-playback';
 import { TrackFeature } from './track-feature';
+import { spanishBrowser } from '../testing/languages';
+
+beforeEach(() => TestBed.configureTestingModule({ providers: [spanishBrowser] }));
 
 function render(description: string): HTMLElement {
   const fixture = TestBed.createComponent(TrackFeature);

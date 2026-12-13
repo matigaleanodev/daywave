@@ -1,11 +1,13 @@
 // Portadas bajo demanda (decisión T-4): `/covers/:date` resuelve la portada de una edición pública
-// con la Web API de Spotify y responde una redirección a la imagen. Nada se guarda de forma
+// (y `/covers/extras/:date/:id`, la de una edición extraordinaria) con la Web API de Spotify y responde una redirección a la imagen. Nada se guarda de forma
 // permanente: el token y los bloqueos viven en la memoria de la instancia y la URL de la imagen,
 // como máximo 24 h, en la Cache API de la ubicación.
 
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const TRACK_URL = 'https://api.spotify.com/v1/tracks/';
 const spotifyId = /^[A-Za-z0-9]{22}$/;
+/** Identificador público de una edición extraordinaria, igual que lo valida la API. */
+export const extraIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const imageHost = /^(?:i\.scdn\.co|image-cdn-[a-z]{2}\.spotifycdn\.com)$/;
 const preferredWidth = 640;
 
@@ -124,8 +126,9 @@ const notFound = () => ({ kind: 'not-found' });
 
 /**
  * @param {object} options
- * @param {(date: string) => Promise<{status: 'found', track: object} | {status: 'missing' | 'failed'}>} options.findEdition
- *   Edición pública según la API de Daywave. Es la única fuente de visibilidad.
+ * @param {(date: string, extraId?: string) => Promise<{status: 'found', track: object} | {status: 'missing' | 'failed'}>} options.findEdition
+ *   Edición pública según la API de Daywave: la diaria de la fecha o, con `extraId`, esa edición
+ *   extraordinaria. Es la única fuente de visibilidad.
  * @param {typeof fetch} [options.fetch]
  * @param {Cache} [options.cache] Cache API de la ubicación; sin ella, solo memoria.
  * @param {string} [options.cacheBase] Prefijo de las claves; en producción, el origen del sitio.
@@ -377,9 +380,10 @@ export function createCoverResolver({
   }
 
   return {
-    async resolve(date, env) {
+    /** Sin `extraId`, solo la edición diaria de la fecha; nunca una extraordinaria del mismo día. */
+    async resolve(date, env, extraId) {
       try {
-        return await resolveCover(date, env);
+        return await resolveCover(date, env, extraId);
       } catch {
         log({ event: 'cover', outcome: 'error' });
         return unavailable();
@@ -387,8 +391,11 @@ export function createCoverResolver({
     },
   };
 
-  async function resolveCover(date, env) {
+  async function resolveCover(date, env, extraId) {
     if (!isCalendarDate(date)) return notFound();
+    if (extraId !== undefined && !(typeof extraId === 'string' && extraIdPattern.test(extraId))) {
+      return notFound();
+    }
     const secrets = credentials(env);
     const disabled =
       String(env?.COVERS_DISABLED ?? '')
@@ -397,7 +404,7 @@ export function createCoverResolver({
     if (disabled || !secrets) return unavailable();
 
     // Visibilidad primero, siempre: ninguna entrada de caché responde por una fecha no pública.
-    const edition = await findEdition(date);
+    const edition = await (extraId === undefined ? findEdition(date) : findEdition(date, extraId));
     if (edition.status === 'failed') return unavailable();
     if (edition.status !== 'found') return notFound();
     const id = edition.track?.spotifyTrackId;

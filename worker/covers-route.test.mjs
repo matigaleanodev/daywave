@@ -158,3 +158,80 @@ test('other methods are rejected', async () => {
   assert.equal(response.status, 404);
   assert.deepEqual(seen, []);
 });
+
+const extraId = 'ext_concert';
+const extraUrl = (day, id = extraId) => `${config.apiBaseUrl}/extras/${day}/${id}`;
+const extra = {
+  ...edition,
+  id: extraId,
+  publishAt: `${date}T18:00:00.000Z`,
+  descriptionEn: 'Note.',
+};
+
+test('the daily route never resolves a special edition that shares its date', async () => {
+  respond(
+    'GET',
+    editionUrl('2027-01-07'),
+    Response.json({ error: { code: 'TRACK_NOT_FOUND', message: 'x' } }, { status: 404 }),
+  );
+  const response = await instances.on.dispatchFetch(`${site}/covers/2027-01-07`);
+  assert.equal(response.status, 404);
+  assert.deepEqual(seen, [`GET ${editionUrl('2027-01-07')}`]);
+});
+
+test('a special edition redirects to its image after the API confirms it', async () => {
+  // The token stays in this instance's memory from an earlier test; the track is a new one.
+  const special = '7ouMYWpwJ422jRcDASZB7P';
+  respond('GET', extraUrl(date), Response.json({ data: { ...extra, spotifyTrackId: special } }));
+  respond(
+    'GET',
+    `https://api.spotify.com/v1/tracks/${special}`,
+    Response.json({ id: special, album: { images: [{ url: image, width: 640, height: 640 }] } }),
+  );
+  const response = await instances.on.dispatchFetch(`${site}/covers/extras/${date}/${extraId}`, {
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), image);
+  assert.equal(seen[0], `GET ${extraUrl(date)}`);
+  assert.ok(!seen.some((entry) => entry.includes(`${config.apiBaseUrl}/tracks/`)));
+});
+
+test('a special edition that is not public, or answers for another one, never reaches Spotify', async () => {
+  respond(
+    'GET',
+    extraUrl('2027-01-08'),
+    Response.json({ error: { code: 'EXTRA_NOT_FOUND', message: 'x' } }, { status: 404 }),
+  );
+  assert.equal(
+    (await instances.on.dispatchFetch(`${site}/covers/extras/2027-01-08/${extraId}`)).status,
+    404,
+  );
+  respond(
+    'GET',
+    extraUrl('2027-01-09'),
+    Response.json({ data: { ...extra, date: '2027-01-09', id: 'ext_other' } }),
+  );
+  assert.equal(
+    (await instances.on.dispatchFetch(`${site}/covers/extras/2027-01-09/${extraId}`)).status,
+    503,
+  );
+  assert.deepEqual(seen, [`GET ${extraUrl('2027-01-08')}`, `GET ${extraUrl('2027-01-09')}`]);
+});
+
+test('a special edition route accepts only a date and a valid identifier', async () => {
+  for (const path of [
+    '/covers/extras',
+    `/covers/extras/${date}`,
+    `/covers/extras/2027-02-30/${extraId}`,
+    `/covers/extras/${date}/_bad`,
+    `/covers/extras/${date}/${extraId}/more`,
+    `/covers/extras/${date}/ext%2F..`,
+  ]) {
+    const response = await instances.on.dispatchFetch(site + path);
+    assert.equal(response.status, 404, path);
+  }
+  const off = await instances.off.dispatchFetch(`${site}/covers/extras/${date}/${extraId}`);
+  assert.equal(off.status, 503);
+  assert.deepEqual(seen, []);
+});

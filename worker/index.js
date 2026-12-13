@@ -1,5 +1,5 @@
 import config from '../deploy/production.json';
-import { coverResponse, createCoverResolver } from './covers.mjs';
+import { coverResponse, createCoverResolver, extraIdPattern } from './covers.mjs';
 
 const { apiBaseUrl, siteUrl } = config;
 
@@ -47,27 +47,41 @@ function notFound(method) {
   });
 }
 
+const isExtraId = (id) => typeof id === 'string' && extraIdPattern.test(id);
+const api = apiBaseUrl.replace(/\/$/, '');
+
 /**
  * The edition as the public API returns it for `timeZone`. The API applies the editorial cut-off;
  * this only checks the shape and the date of the returned object. `missing` is the API's 404,
  * `failed` anything else that is not a usable edition.
  */
-async function findEdition(date, timeZone) {
+function findEdition(date, timeZone) {
+  return findPublic(`${api}/tracks/${date}?timezone=${encodeURIComponent(timeZone)}`, date);
+}
+
+/**
+ * A special edition as the public API returns it. Its visibility comes from an absolute instant
+ * the API compares with its own clock, so no time zone is sent. The returned edition must be the
+ * one asked for: same date and same identifier.
+ */
+function findExtra(date, id) {
+  return findPublic(`${api}/extras/${date}/${encodeURIComponent(id)}`, date, id);
+}
+
+async function findPublic(url, date, id) {
   try {
-    const response = await fetch(
-      `${apiBaseUrl.replace(/\/$/, '')}/tracks/${date}?timezone=${encodeURIComponent(timeZone)}`,
-      {
-        headers: { Accept: 'application/json' },
-        redirect: 'manual',
-        cache: 'no-store',
-        signal: AbortSignal.timeout(1500),
-      },
-    );
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(1500),
+    });
     if (response.status === 404) return { status: 'missing' };
     if (!response.ok) return { status: 'failed' };
     const { data } = await response.json();
     if (
       data?.date !== date ||
+      (id !== undefined && data.id !== id) ||
       ![data.title, data.artist, data.album].every(
         (value) => typeof value === 'string' && value.trim(),
       ) ||
@@ -81,9 +95,12 @@ async function findEdition(date, timeZone) {
   }
 }
 
-async function publishedTrack(date) {
-  // UTC fija la misma visibilidad pública para todos los lectores de tarjetas.
-  const edition = await findEdition(date, 'UTC');
+async function publishedTrack(date, extraId) {
+  // UTC fija la misma visibilidad pública para todos los lectores de tarjetas; una edición
+  // extraordinaria no depende de ninguna zona horaria.
+  const edition = await (extraId === undefined
+    ? findEdition(date, 'UTC')
+    : findExtra(date, extraId));
   return edition.status === 'found' &&
     typeof edition.track.spotifyTrackId === 'string' &&
     spotifyId.test(edition.track.spotifyTrackId)
@@ -99,7 +116,9 @@ function coverResolver() {
   // Pacific/Kiritimati (UTC+14) es la zona en la que la API publica primero cada fecha: la portada
   // existe desde que la edición puede verse en algún lugar, y nunca antes.
   covers ??= createCoverResolver({
-    findEdition: (date) => findEdition(date, 'Pacific/Kiritimati'),
+    // `/covers/:date` solo consulta `/tracks/:date`: nunca resuelve una extraordinaria del día.
+    findEdition: (date, extraId) =>
+      extraId === undefined ? findEdition(date, 'Pacific/Kiritimati') : findExtra(date, extraId),
     cache: globalThis.caches?.default,
     cacheBase: siteUrl,
     log: (entry) => console.log(JSON.stringify(entry)),
@@ -116,6 +135,7 @@ const copy = {
       'Daywave comparte una canción cada día, con una nota breve para escucharla de otra manera.',
     history: 'Historial · Daywave',
     edition: 'Selección del día · Daywave',
+    extra: 'Edición extraordinaria · Daywave',
     privacy: 'Política de privacidad · Daywave',
     terms: 'Términos de uso · Daywave',
     note: (track) => track.description,
@@ -128,6 +148,7 @@ const copy = {
     description: 'Daywave shares one song every day, with a short note to hear it in a new way.',
     history: 'History · Daywave',
     edition: 'Song of the day · Daywave',
+    extra: 'Special edition · Daywave',
     privacy: 'Privacy policy · Daywave',
     terms: 'Terms of use · Daywave',
     note: (track) => track.descriptionEn,
@@ -167,12 +188,15 @@ function sitePage(pathname) {
   if (!first) kind = 'home';
   else if (first === 'history' && !date) kind = 'history';
   else if (first === 'tracks' && isCalendarDate(date) && !extra.length) kind = 'edition';
+  else if (first === 'extras' && isCalendarDate(date) && extra.length === 1 && isExtraId(extra[0]))
+    kind = 'extra';
   else return null;
   const rest = segments.length ? `/${segments.join('/')}` : '';
   return {
     kind,
     language,
-    date: kind === 'edition' ? date : undefined,
+    date: kind === 'edition' || kind === 'extra' ? date : undefined,
+    extraId: kind === 'extra' ? extra[0] : undefined,
     path: language ? `/${language}${rest}` : rest || '/',
     alternates: { es: `/es${rest}`, en: `/en${rest}`, 'x-default': rest || '/' },
   };
@@ -228,7 +252,11 @@ function localizedPage(asset, page, track, method) {
       ['name', 'twitter:description', card.note],
       ['name', 'twitter:image', image],
       ['name', 'twitter:image:alt', imageAlt],
-      ['name', 'twitter:player', `${siteUrl}/player/${track.date}`],
+      [
+        'name',
+        'twitter:player',
+        `${siteUrl}/player/${page.extraId ? `extras/${track.date}/${page.extraId}` : track.date}`,
+      ],
       ['name', 'twitter:player:width', '1280'],
       ['name', 'twitter:player:height', '800'],
     );
@@ -302,13 +330,21 @@ export default {
     if (method !== 'GET' && method !== 'HEAD') return notFound(method);
 
     if (pathname === '/covers' || pathname.startsWith('/covers/')) {
+      const special = /^\/covers\/extras\/([^/]+)\/([^/]+)$/.exec(pathname);
+      if (special) {
+        const [, date, id] = special;
+        return coverResponse(await coverResolver().resolve(date, env, id), method);
+      }
       const date = /^\/covers\/([^/]+)$/.exec(pathname)?.[1];
       return coverResponse(await coverResolver().resolve(date, env), method);
     }
 
     if (pathname === '/player' || pathname.startsWith('/player/')) {
-      const date = /^\/player\/([^/]+)\/?$/.exec(pathname)?.[1];
-      const track = isCalendarDate(date) ? await publishedTrack(date) : null;
+      const special = /^\/player\/extras\/([^/]+)\/([^/]+)\/?$/.exec(pathname);
+      const date = special?.[1] ?? /^\/player\/([^/]+)\/?$/.exec(pathname)?.[1];
+      const id = special?.[2];
+      const valid = isCalendarDate(date) && (id === undefined || isExtraId(id));
+      const track = valid ? await publishedTrack(date, id) : null;
       return track ? playerPage(track, method) : notFound(method);
     }
 
@@ -319,7 +355,7 @@ export default {
     if (!page) return asset;
     const [html, track] = await Promise.all([
       asset,
-      page.date ? publishedTrack(page.date) : Promise.resolve(null),
+      page.date ? publishedTrack(page.date, page.extraId) : Promise.resolve(null),
     ]);
     return localizedPage(html, page, track, method);
   },

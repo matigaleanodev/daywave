@@ -2,6 +2,12 @@
 
 [Español](CHANGELOG.es.md)
 
+## 1.4.0
+
+- Adds Spanish and English navigation, language-specific metadata, and official profiles in the footer.
+- Shows on-demand cover art with a Daywave fallback.
+- Adds special editions to the archive with dedicated pages, metadata, and playback.
+
 ## 1.3.0
 
 - New editorial identity in light and dark themes: serif and sans typography, edition numbers and a record sleeve with its vinyl on every edition.

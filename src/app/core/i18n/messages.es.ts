@@ -28,6 +28,8 @@ export const es = {
       'Demostración local. Canciones y portadas ficticias; no son selecciones publicadas.',
     tagline: 'Daywave · Una canción compartida cada día.',
     social: 'Daywave en redes',
+    privacyLink: 'Privacidad',
+    termsLink: 'Términos',
     socialLink: (platform: string) => `Daywave en ${platform}`,
   },
   common: {

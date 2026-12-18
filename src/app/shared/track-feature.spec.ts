@@ -143,3 +143,38 @@ describe('TrackFeature special edition', () => {
     expect(element.querySelector('.record')?.textContent).toContain('SPECIAL EDITION');
   });
 });
+
+describe('TrackFeature title', () => {
+  const heading = (title: string) => {
+    const fixture = TestBed.createComponent(TrackFeature);
+    fixture.componentRef.setInput('track', {
+      date: '2027-01-03',
+      title,
+      artist: 'Sample artist',
+      album: 'Sample album',
+      releaseYear: 2020,
+      spotifyUrl: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
+    });
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).querySelector('h1')!;
+  };
+
+  it('is the protagonist and steps down with its length', () => {
+    expect(heading('Under the Bridge').classList).toContain('edition-headline');
+    expect(heading('Under the Bridge').matches('.mid-title, .long-title')).toBe(false);
+    expect(heading('Another Brick in the Wall, Part Two').classList).toContain('mid-title');
+    expect(heading('x'.repeat(24)).classList).not.toContain('mid-title');
+    expect(heading('x'.repeat(25)).classList).toContain('mid-title');
+    expect(heading('x'.repeat(52)).classList).not.toContain('long-title');
+    expect(heading('x'.repeat(53)).classList).toContain('long-title');
+    // Characters, not UTF-16 units: a title of 24 emoji is not a mid-length one.
+    expect(heading('🎧'.repeat(24)).classList).not.toContain('mid-title');
+  });
+
+  it('drops the tight tracking for scripts other than Latin', () => {
+    expect(heading('Ñandú, acentos & «comillas»').classList).not.toContain('non-latin');
+    for (const title of ['夜明けのうた', 'Ансамбль примеров', 'أغنية الصباح', 'Ἀρχή']) {
+      expect(heading(title).classList).toContain('non-latin');
+    }
+  });
+});

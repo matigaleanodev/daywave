@@ -34,11 +34,9 @@
 }
 
 @if (result.status === 'prelaunch') {
-  <section
-    class="edition-launch edition-rule relative max-w-[60rem] border-b-[3px] border-b-edition-line pt-6 pb-12"
-  >
+  <section class="edition-launch edition-rule relative pb-12">
     <time
-      class="enter-fade block text-[.875rem]/[1.5] font-[650] tracking-[.1em] text-edition-accent uppercase"
+      class="enter-fade block pt-3 text-[.875rem]/[1.5] font-[650] tracking-[.1em] text-edition-accent uppercase"
       datetime="2027-01-01"
       >{{ text.track.launchDate }}</time
     >
@@ -53,14 +51,12 @@
         text.track.launchTitle[2]
       }}</span>
     </h1>
-    <p
-      class="edition-prose enter-fade mt-0 mb-2 text-lg/[1.5] font-semibold text-accent [--enter-delay:360ms]"
-      lang="en"
-    >
+    <p class="edition-prose launch-slogan enter-fade [--enter-delay:360ms]" lang="en">
       One day. One song. One world.
     </p>
+    <div class="launch-bar" aria-hidden="true"></div>
     <p
-      class="edition-prose enter-fade m-0 max-w-[40ch] text-lg/[1.5] text-muted [--enter-delay:430ms]"
+      class="edition-prose enter-fade m-0 max-w-[40ch] pt-4 text-lg/[1.5] text-muted [--enter-delay:430ms]"
     >
       {{ text.track.launchDescription }}
     </p>
@@ -76,7 +72,9 @@
         {{ isToday() ? text.track.loadingToday : text.track.loadingSong }}
       </p>
       <div class="mt-3 space-y-3" aria-hidden="true">
-        <div class="h-[clamp(2.5rem,7vw,5rem)] w-full max-w-[30rem] rounded-art bg-surface"></div>
+        <div
+          class="h-[clamp(3.4rem,13vw,7.5rem)] w-full max-w-[40rem] rounded-art bg-surface"
+        ></div>
         <div class="h-[1.1rem] w-[65%] max-w-48 rounded-art bg-surface"></div>
         @if (!fixtures) {
           <div class="h-11 w-full max-w-44 rounded-art bg-surface"></div>

@@ -36,71 +36,78 @@
   --color-control-border: var(--control-border);
 }
 
-/* Canonical colors shared by both editorial themes. */
+/* Canonical colors shared by both editorial themes. The palette is three colors in a 60/30/10
+   split: lino (paper), marino (ink) and ámbar (accent). The dark theme swaps lino and marino. */
 :root {
-  --paper: #f2efe8;
-  --paper-deep: #e8e2d8;
-  --paper-lilac: #e4deef;
-  --ink: #232040;
-  --ink-soft: #5a5167;
-  --ink-outline: #877994;
-  --ink-rule: #c6bdcb;
-  --violet: #413474;
-  --violet-hover: #352761;
-  --violet-pressed: #2c204e;
-  --violet-focus: #6544a7;
-  --white-paper: #fffcf8;
-  --night: #171620;
-  --night-deep: #24222f;
-  --night-lilac: #302841;
-  --night-ink-soft: #c1b8cc;
-  --night-outline: #817694;
-  --night-rule: #4f4760;
-  --lilac: #b5a6e8;
-  --lilac-hover: #c9bbf2;
-  --lilac-pressed: #a795df;
-  --lilac-focus: #d4c2ff;
+  --lino: #f3e8d5;
+  --lino-deep: #e6dcc8;
+  --lino-hover: #eadfc8;
+  --lino-rule: #c7bcaa;
+  --marino: #192a42;
+  --marino-deep: #0f1b2d;
+  --marino-surface: #223652;
+  --marino-rule: #3b4e69;
+  --ambar: #eca126;
+  --ambar-pressed: #d18d13;
+  /* Ámbar on lino is 1.79:1, so on the light theme it only decorates (rules, dots, hover fills
+     under marino text). Text takes the two darker steps: 5.27:1 and, from 24 px up, 3.83:1. */
+  --ambar-text: #8a5200;
+  --ambar-large: #a86500;
+  --ink-soft: #4f5a68;
+  --ink-outline: #6c7684;
+  --night-ink-soft: #b9b6ae;
+  --night-outline: #6f7f96;
   --plum-error: #863450;
   --pink-error: #f3b1ca;
-  --amber: #8a4a0c;
-  --amber-line: #b9772f;
-  --amber-night: #f0b25e;
-  --amber-line-night: #c98d45;
-  --record-graphite: #242326;
-  --record-graphite-night: #39373f;
-  --record-groove: #49474c;
-  --record-groove-night: #605d67;
-  --record-label: #8b79c6;
-  --record-label-night: #b5a6e8;
+  --record-black: #121418;
+  --record-black-night: #0c1522;
+  --record-groove: #343a45;
+  --record-groove-night: #2b3d58;
 
   /* Semantic roles follow the active document color scheme. */
-  --background: light-dark(var(--paper), var(--night));
-  --surface: light-dark(var(--paper-deep), var(--night-deep));
-  --foreground: light-dark(var(--ink), var(--paper));
+  --background: light-dark(var(--lino), var(--marino));
+  --surface: light-dark(var(--lino-deep), var(--marino-surface));
+  --foreground: light-dark(var(--marino), var(--lino));
   --muted: light-dark(var(--ink-soft), var(--night-ink-soft));
-  --accent: light-dark(var(--violet), var(--lilac));
-  --on-accent: light-dark(var(--white-paper), var(--night));
-  /* Amber carries the edition (folio, dates, rules). Violet stays for actions, links and focus. */
-  --edition-accent: light-dark(var(--amber), var(--amber-night));
-  --edition-line: light-dark(var(--amber-line), var(--amber-line-night));
-  --primary-hover: light-dark(var(--violet-hover), var(--lilac-hover));
-  --primary-pressed: light-dark(var(--violet-pressed), var(--lilac-pressed));
-  --hover-surface: light-dark(var(--paper-lilac), var(--night-lilac));
-  --rule: light-dark(var(--ink-rule), var(--night-rule));
+  /* Actions, links and focus take the ink color; ámbar is only the hover fill. */
+  --accent: light-dark(var(--marino), var(--lino));
+  --on-accent: light-dark(var(--lino), var(--marino));
+  /* Ámbar carries the edition (folio, dates, rules). `--edition-big` is for text of 24 px and up. */
+  --edition-accent: light-dark(var(--ambar-text), var(--ambar));
+  --edition-big: light-dark(var(--ambar-large), var(--ambar));
+  --edition-line: var(--ambar);
+  --primary-hover: var(--ambar);
+  --primary-pressed: var(--ambar-pressed);
+  --on-primary-hover: var(--marino);
+  --hover-surface: light-dark(var(--lino-hover), var(--marino-surface));
+  --rule: light-dark(var(--lino-rule), var(--marino-rule));
   --control-border: light-dark(var(--ink-outline), var(--night-outline));
-  --focus: light-dark(var(--violet-focus), var(--lilac-focus));
+  --focus: light-dark(var(--marino), var(--lino));
   --error: light-dark(var(--plum-error), var(--pink-error));
-  /* Brand record: same geometry in both themes, colors tuned to each canvas. */
-  --brand-record: light-dark(var(--record-graphite), var(--record-graphite-night));
+  /* Marino surfaces that read the same in both themes (colophon, prelaunch sleeve). */
+  --deep: light-dark(var(--marino), var(--marino-deep));
+  --on-deep: var(--lino);
+  --deep-rule: light-dark(#3b4d66, #2d4260);
+  /* Prelaunch sleeve: navy on the light page, lino on the dark one. */
+  --sleeve-bg: light-dark(var(--marino), var(--lino));
+  --sleeve-fg: light-dark(var(--lino), var(--marino));
+  --sleeve-folio: light-dark(var(--ambar), var(--ambar-text));
+  /* Brand record: the label is always marino with a thin ámbar ring; the body and the edge are
+     tuned to each canvas. */
+  --brand-record: light-dark(var(--record-black), var(--record-black-night));
   --brand-groove: light-dark(var(--record-groove), var(--record-groove-night));
-  --brand-label: light-dark(var(--record-label), var(--record-label-night));
+  --brand-label: var(--marino);
+  --brand-ring: var(--ambar);
+  --brand-paper: var(--lino);
+  --brand-edge: light-dark(transparent, rgb(243 232 213 / 0.32));
   --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
   --font-body: 'Source Sans 3', system-ui, sans-serif;
   --art-radius: 0.125rem;
   /* Spotify artwork: 4 px on small and medium screens, 8 px on large ones. Thumbnails stay at 4 px. */
   --cover-radius: 0.25rem;
   --thumb-radius: 0.25rem;
-  --control-radius: 0.25rem;
+  /* Controls are squarer than the artwork. */
+  --control-radius: 0.125rem;
   --edition-width: min(76rem, 100% - clamp(2rem, 8vw, 7rem));
   /* Motion: one curve for everything that enters; short, ease-out answers for interaction. */
   --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -118,8 +125,9 @@
   }
 }
 
+/* The masthead rule: a double ámbar rule above the edition. */
 @utility edition-rule {
-  @apply pt-3;
+  @apply pt-2;
   border-top: 5px double var(--edition-line);
 }
 
@@ -133,12 +141,13 @@
 }
 
 @utility edition-folio {
-  color: var(--edition-accent);
-  font: 520 clamp(4.25rem, 13vw, 8.5rem) / 0.78 var(--font-display);
+  color: var(--edition-big);
+  font: 520 clamp(3.25rem, 8vw, 5.25rem) / 0.78 var(--font-display);
   letter-spacing: -0.045em;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
+/* Headings of states and secondary pages. The edition itself uses `edition-headline`. */
 @utility edition-title {
   margin-block: 1rem 0.5rem;
   font: 520 clamp(2.4rem, 7.6vw, 5.65rem) / 0.99 var(--font-display);
@@ -150,8 +159,17 @@
   }
 }
 
+/* The protagonist of the edition and of the history: the title spans the page. */
+@utility edition-headline {
+  margin-block: 1.1rem 0;
+  font: 500 clamp(3.4rem, 15vw, 8.75rem) / 0.9 var(--font-display);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
 @utility edition-action {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-transparent bg-accent px-4 py-[.54rem] no-underline hover:bg-primary-hover active:bg-primary-pressed motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-control border border-transparent bg-accent px-5 py-[.6rem] text-[.9375rem] tracking-[.06em] uppercase no-underline hover:bg-primary-hover active:bg-primary-pressed motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out;
 
   &[aria-disabled='true'] {
     @apply cursor-wait border-control-border bg-surface;
@@ -162,42 +180,57 @@
   }
 }
 
+/* Mobile: one column, in reading order. From 36 rem the title spans the page, the text runs on
+   the left and the sleeve with its record fills the right column down to the note. The copy
+   wrapper is transparent, so its children sit on this grid. Spacing comes from margins: a row
+   that is empty (no attribution on fixtures) takes no room. */
 @utility edition-feature {
-  @apply grid items-start gap-6;
-  grid-template-areas: 'copy' 'art' 'note';
+  @apply grid items-start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'mast' 'title' 'artist' 'actions' 'album' 'art' 'logo' 'note';
 
   @media (width >= 36rem) {
     column-gap: clamp(1.5rem, 5vw, 5rem);
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    grid-template-areas: 'copy art' 'note art';
-    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'mast mast'
+      'title title'
+      'artist art'
+      'actions art'
+      'album art'
+      'logo art'
+      'note art';
+    grid-template-rows: repeat(6, auto) 1fr;
   }
 
   @media (width >= 69rem) {
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    column-gap: clamp(1.5rem, 4.5vw, 4.5rem);
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
   }
 }
 
 /* The art column holds the cover as a sleeve and leaves the rest for the record behind it.
    The box is as tall as the sleeve, so loading, cover and missing cover share one geometry. */
 @utility edition-art {
-  @apply relative isolate block w-full max-w-[22rem];
+  @apply relative isolate mt-6 block w-full max-w-[22rem];
   --sleeve: 90%;
   /* How far the record may reach into the page margin: always less than the margin. */
-  --bleed: clamp(0.6rem, 2.4vw, 2rem);
+  --bleed: clamp(0.6rem, 2.8vw, 2.25rem);
   grid-area: art;
 
   @media (width >= 36rem) {
     --sleeve: 84%;
+    margin-top: 1.1rem;
     justify-self: end;
   }
 
   @media (width >= 46rem) {
-    max-width: 32rem;
+    max-width: 34rem;
   }
 
   @media (width >= 69rem) {
-    --sleeve: 80%;
+    --sleeve: 88%;
+    max-width: 40rem;
   }
 }
 
@@ -206,23 +239,12 @@
   width: var(--sleeve);
 }
 
-/* The Spotify attribution gets its own grid row, only when there is one, so a page without it
-   (fixtures) keeps the gap it always had. It sits under the cover on one column and under the
-   copy beside it: the cover never moves for it. */
-@utility edition-with-attribution {
-  grid-template-areas: 'copy' 'art' 'logo' 'note';
-
-  @media (width >= 36rem) {
-    grid-template-areas: 'copy art' 'logo art' 'note art';
-    grid-template-rows: auto auto 1fr;
-  }
-}
-
 @utility edition-attribution {
   grid-area: logo;
+  margin-top: 1.5rem;
 }
 
 @utility edition-copy {
   @apply min-w-0;
-  grid-area: copy;
+  display: contents;
 }

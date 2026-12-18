@@ -1,13 +1,15 @@
 :host {
   display: block;
 }
+// The masthead, the title, the artist, the actions and the album sit on the page grid.
 .masthead {
+  grid-area: mast;
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: end;
   column-gap: 1rem;
   position: relative;
-  padding-block: 0.9rem 0.6rem;
+  padding-block: 1rem 0.85rem;
 }
 // A pseudo-element, not a border, so the rule can be drawn on its own.
 .masthead::after {
@@ -15,17 +17,27 @@
   position: absolute;
   inset: auto 0 0;
   height: 1px;
-  background: var(--edition-line);
+  background: var(--foreground);
 }
 .dateline {
+  min-width: 0;
   justify-self: start;
+  overflow-wrap: anywhere;
   padding-bottom: 0.35rem;
 }
 .dateline span {
   margin-bottom: 0.2rem;
 }
-.edition-title {
-  margin-top: 1.1rem;
+.dateline time {
+  display: block;
+}
+// Large text: a label never outgrows the column, it wraps.
+.edition-actions > * {
+  max-width: 100%;
+}
+.edition-headline {
+  grid-area: title;
+  margin-top: 1.25rem;
 }
 h1:focus-visible {
   position: relative;
@@ -39,10 +51,26 @@ h1:focus-visible::after {
   outline: 2px solid var(--focus);
   pointer-events: none;
 }
+// A mid-length title steps down one notch; a long one reads as a headline of its own.
+h1.mid-title {
+  font-size: clamp(2.9rem, 10.5vw, 6.5rem);
+  line-height: 0.94;
+}
 h1.long-title {
-  font-size: clamp(2rem, 5.1vw, 3.5rem);
-  line-height: 1.04;
+  font-size: clamp(2.25rem, 6.4vw, 4.6rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
   text-wrap: pretty;
+}
+// Joined and Asian scripts: no negative tracking (it breaks the joins) and room for tall glyphs.
+h1.non-latin {
+  letter-spacing: 0;
+  line-height: 1.12;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+h1.non-latin:not(.mid-title, .long-title) {
+  font-size: clamp(2.9rem, 10.5vw, 6.5rem);
 }
 .artist,
 .album,
@@ -51,28 +79,42 @@ h1.long-title {
   overflow-wrap: anywhere;
 }
 .artist {
-  font-size: clamp(1.12rem, 2.55vw, 1.55rem);
-  line-height: 1.16;
+  grid-area: artist;
+  // The title leaves a breath of 0.8 rem and the actions 1.25 rem on a phone.
+  margin-top: 0.8rem;
+  font-size: clamp(1.35rem, 3.2vw, 2.1rem);
+  line-height: 1.12;
   font-weight: 650;
 }
+.edition-actions {
+  grid-area: actions;
+  min-width: 0;
+  margin-top: 1.25rem;
+}
 .album {
+  grid-area: album;
   color: var(--muted);
   line-height: 1.5;
-  margin-block-start: 0.5rem;
+  margin-block-start: 1rem;
 }
 .editorial-note {
   grid-area: note;
+  position: relative;
+  // The reading column is a little wider than before: the note is the long text of the page.
+  max-width: 64ch;
+  margin-top: 2.25rem;
+  padding-top: 1.1rem;
 }
 .editorial-note h2 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.75rem;
 }
 .editorial-note p {
-  font-size: 1.065rem;
-  line-height: 1.54;
+  font-size: 1.125rem;
+  line-height: 1.6;
   white-space: pre-line;
 }
 .editorial-note p + p {
-  margin-top: 0.75rem;
+  margin-top: 1rem;
 }
 .drop-cap p:first-of-type {
   // Keeps the cap inside a first paragraph shorter than the cap itself.
@@ -81,12 +123,17 @@ h1.long-title {
 .drop-cap p:first-of-type::first-letter {
   float: left;
   margin: 0.08em 0.08em 0 0;
-  color: var(--edition-accent);
+  color: var(--edition-big);
   font: 520 3.4em / 0.8 var(--font-display);
 }
+@media (width >= 36rem) {
+  .artist {
+    margin-top: 1rem;
+  }
+}
 @media (width >= 46rem) {
-  h1.long-title {
-    font-size: clamp(2.25rem, 3.8vw, 3.5rem);
+  .editorial-note {
+    margin-top: 2.5rem;
   }
 }
 // The two hairlines are drawn from the left, between the entrances of the text around them.
@@ -97,14 +144,13 @@ h1.long-title {
   }
   // The border keeps its space; a twin of it is what gets drawn.
   .editorial-note {
-    position: relative;
     border-top-color: transparent;
   }
   .editorial-note::before {
     content: '';
     position: absolute;
     inset: -1px 0 auto;
-    border-top: 1px solid var(--edition-line);
+    border-top: 1px solid var(--foreground);
     transform-origin: left;
     animation: draw-rule var(--motion-draw) var(--motion-ease) 380ms backwards;
   }

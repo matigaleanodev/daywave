@@ -6,19 +6,17 @@
 @let entries = rows();
 @let extrasState = extras();
 @let empty = result.status === 'ready' && !entries.length && result.nextCursor === null;
+@let narrow = initialError || retrying || empty || initialLoading;
 @let showPagination =
   !!result.tracks.length || result.nextCursor !== null || result.addedCount !== null;
 
-<div
-  class="max-w-[60rem]"
-  [class.edition-rule]="initialError || retrying || empty"
-  [class.edition-loading]="initialLoading"
->
-  <header class="flex flex-wrap items-end justify-between gap-x-4">
+<div [class]="narrow ? 'max-w-[60rem]' : ''" [class.edition-loading]="initialLoading">
+  <header class="edition-rule flex flex-wrap items-end justify-between gap-x-4">
     <h1
       #heading
-      class="edition-title"
-      [class.mt-0]="!initialError && !retrying && !empty"
+      [class]="
+        initialError || retrying || empty ? 'edition-title' : 'edition-headline history-title'
+      "
       tabindex="-1"
     >
       {{ initialError || retrying ? text.history.loadError : text.history.title }}
@@ -86,38 +84,39 @@
   }
 
   @for (month of months(); track month.key) {
-    <section class="mt-8" [attr.aria-labelledby]="'month-' + month.key">
-      <h2
-        class="m-0 flex items-baseline justify-between gap-2 border-t-2 border-edition-line pt-3 pb-2 font-editorial text-[clamp(1.6rem,3.6vw,2.4rem)]/none font-[520]"
-        [id]="'month-' + month.key"
-      >
+    <section class="history-month" [attr.aria-labelledby]="'month-' + month.key">
+      <h2 class="history-month-title" [id]="'month-' + month.key">
         {{ month.label }}
-        <span
-          class="font-editorial-body text-[.9375rem]/[1.35] font-semibold text-muted tabular-nums"
-        >
-          {{ month.year }}
-        </span>
+        <span class="history-year">{{ month.year }}</span>
       </h2>
       <ul class="m-0 list-none p-0" role="list">
-        @for (row of month.rows; track row.path) {
+        @for (row of month.rows; track row.path; let index = $index) {
           @let extra = row.kind === 'extra';
-          <li class="border-t border-rule last:border-b">
+          @let number = folio(row);
+          @if (skippedBefore(month.rows, index)) {
+            <li class="history-gap" aria-hidden="true"></li>
+          }
+          <li>
             <a
-              class="group grid min-h-14 grid-cols-[1.75rem_2.5rem_minmax(0,1fr)_1.125rem] items-center gap-2 px-1 py-2 no-underline hover:bg-hover-surface active:bg-hover-surface motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out edition:grid-cols-[2.5rem_2.75rem_minmax(0,1fr)_1.125rem] edition:gap-4 edition:px-3"
+              class="history-row group"
+              [class.is-extra]="extra"
               [id]="row.anchor"
               [attr.data-day]="row.date"
               [routerLink]="i18n.link(row.path)"
               [info]="snapshot()"
             >
-              <time
-                class="font-editorial text-[1.45rem]/none font-[520] text-edition-accent tabular-nums"
-                [attr.datetime]="row.date"
-              >
-                <span class="sr-only"
-                  >{{ dateLabel(row.date) }}{{ extra ? ', ' + text.edition.extra : '' }}</span
-                >
-                <span aria-hidden="true">{{ row.date.slice(-2) }}</span>
-              </time>
+              <span class="history-date">
+                <time class="history-day" [attr.datetime]="row.date">
+                  <span class="sr-only"
+                    >{{ dateLabel(row.date) }}{{ extra ? ', ' + text.edition.extra : '' }}</span
+                  >
+                  <span aria-hidden="true">{{ row.date.slice(-2) }}</span>
+                </time>
+                @if (number) {
+                  <span class="history-folio" aria-hidden="true">{{ number }}</span>
+                }
+              </span>
+              <span class="history-spine" aria-hidden="true"><i></i></span>
               <span class="row-art">
                 <span class="row-record" aria-hidden="true">
                   <svg viewBox="0 0 120 120" focusable="false">
@@ -125,7 +124,7 @@
                   </svg>
                 </span>
                 <app-album-cover
-                  class="size-10 rounded-thumb"
+                  class="size-12 rounded-thumb"
                   [src]="row.coverUrl"
                   [date]="row.date"
                   [extraId]="row.extraId"
@@ -142,11 +141,11 @@
                   >
                 }
                 <strong
-                  class="block text-[1.05rem] font-[650] [font-synthesis:weight] underline-offset-[.16em] group-hover:underline group-focus-visible:underline"
+                  class="block text-[1.2rem] font-[650] [font-synthesis:weight] underline-offset-[.16em] group-hover:underline group-focus-visible:underline"
                   dir="auto"
                   >{{ row.title }}</strong
                 >
-                <small class="mt-[.15rem] block text-[.875rem]/[1.15] text-muted" dir="auto">{{
+                <small class="mt-[.15rem] block text-[.9375rem]/[1.15] text-muted" dir="auto">{{
                   row.artist
                 }}</small>
               </span>

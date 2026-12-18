@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md)
 
+## 1.5.0
+
+- Identidad visual definitiva: paleta lino, marino y ámbar en la interfaz, el favicon, los iconos, el manifest y la tarjeta de previsualización social.
+- Ajustes editoriales en la edición diaria, el prelanzamiento, el archivo y el pie, con mejor lectura en móvil y con texto ampliado.
+
 ## 1.4.0
 
 - Agrega navegación bilingüe en español e inglés, con metadatos por idioma y perfiles oficiales en el pie.

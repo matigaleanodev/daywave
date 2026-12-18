@@ -67,23 +67,31 @@ let nextId = 0;
   `,
   styles: `
     .listen-here {
+      max-width: 100%;
+      text-align: center;
       display: inline-flex;
-      min-height: 2.75rem;
+      min-height: 3rem;
       align-items: center;
       gap: 0.5rem;
-      padding: 0.54rem 1rem;
-      border: 1px solid var(--control-border);
+      padding: 0.6rem 1.25rem;
+      border: 1.5px solid var(--accent);
       border-radius: var(--control-radius);
       background: transparent;
       color: var(--accent);
       font: inherit;
+      font-size: 0.9375rem;
       font-weight: 650;
+      letter-spacing: 0.06em;
       line-height: 1.25;
+      text-transform: uppercase;
       cursor: pointer;
     }
+    /* Ámbar is the hover fill, with marino text, like the primary action. */
     .listen-here:hover,
     .listen-here:active {
-      background: var(--hover-surface);
+      border-color: var(--primary-hover);
+      background: var(--primary-hover);
+      color: var(--on-primary-hover);
     }
     .listen-link {
       display: inline-flex;
@@ -99,7 +107,9 @@ let nextId = 0;
     }
     @media (prefers-reduced-motion: no-preference) {
       .listen-here {
-        transition: background-color 150ms ease-out;
+        transition:
+          background-color 150ms ease-out,
+          color 150ms ease-out;
       }
       .listen-here svg {
         transition: scale var(--motion-quick) ease-out;

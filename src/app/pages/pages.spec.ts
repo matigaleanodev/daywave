@@ -612,6 +612,49 @@ describe('Public pages', () => {
     expect(harness.routeNativeElement?.querySelector('app-album-cover [role="img"]')).toBeTruthy();
   });
 
+  it('draws the history as a timeline: edition numbers and a gap where a day has no edition', async () => {
+    const days = ['2027-01-05', '2027-01-04', '2027-01-02', '2027-01-01'];
+
+    await harness.navigateByUrl('/history');
+    historyRequest().flush(historyBody(days.map((date) => ({ ...sampleTrack, date }))));
+    harness.detectChanges();
+    const page = harness.routeNativeElement!;
+
+    expect(Array.from(page.querySelectorAll('.history-folio'), (n) => n.textContent)).toEqual([
+      '005',
+      '004',
+      '002',
+      '001',
+    ]);
+    // A single dotted stretch, between the 4th and the 2nd: it is decoration and not a row.
+    const gaps = page.querySelectorAll('.history-gap');
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]!.getAttribute('aria-hidden')).toBe('true');
+    expect(gaps[0]!.previousElementSibling?.querySelector('time')?.getAttribute('datetime')).toBe(
+      '2027-01-04',
+    );
+    expect(page.querySelectorAll('.history-spine')).toHaveLength(4);
+    expect(page.querySelector('h1')?.classList).toContain('edition-headline');
+  });
+
+  it('marks a gap only between rows of the same month', async () => {
+    const days = ['2027-02-01', '2027-01-31', '2027-01-29', '2027-01-28'];
+
+    await harness.navigateByUrl('/history');
+    historyRequest().flush(historyBody(days.map((date) => ({ ...sampleTrack, date }))));
+    harness.detectChanges();
+    const months = harness.routeNativeElement!.querySelectorAll('.history-month');
+
+    expect(months).toHaveLength(2);
+    // 02-01 starts February and 01-31 starts January's rows: neither has a gap above it.
+    expect(months[0]!.querySelectorAll('.history-gap')).toHaveLength(0);
+    const january = months[1]!.querySelectorAll('.history-gap');
+    expect(january).toHaveLength(1);
+    expect(january[0]!.nextElementSibling?.querySelector('time')?.getAttribute('datetime')).toBe(
+      '2027-01-29',
+    );
+  });
+
   it('appends history in received order, ignores duplicate dates and retains rows on error', async () => {
     const newest = { ...sampleTrack, date: '2027-01-03', title: 'Newest' };
     const middle = { ...sampleTrack, date: '2027-01-02', title: 'Middle' };

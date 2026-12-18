@@ -46,6 +46,9 @@ const initialState: DailyState = {
   addedCount: null,
 };
 
+const editionStart = Date.UTC(2027, 0, 1);
+const millisecondsPerDay = 86_400_000;
+
 /** Special editions are few: the page reads them all, in pages of 100, up to this many pages. */
 const maxExtraPages = 20;
 
@@ -327,6 +330,20 @@ export class HistoryPage {
 
   protected retryExtras(): void {
     if (this.extras().status === 'error') this.extraRequests.next();
+  }
+
+  /** The edition number of a daily edition of the first year, as in the edition page. */
+  protected folio(row: HistoryRow): string | null {
+    if (row.kind === 'extra' || !row.date.startsWith('2027-')) return null;
+    return String((Date.parse(row.date) - editionStart) / millisecondsPerDay + 1).padStart(3, '0');
+  }
+
+  /** True when a day between this row and the newer one has no edition: the timeline shows the gap. */
+  protected skippedBefore(rows: readonly HistoryRow[], index: number): boolean {
+    const newer = rows[index - 1];
+    const row = rows[index];
+    if (!newer || !row || newer.date === row.date) return false;
+    return (Date.parse(newer.date) - Date.parse(row.date)) / millisecondsPerDay > 1;
   }
 
   protected dateLabel(date: string): string {

@@ -270,6 +270,36 @@ describe('Bilingual shell', () => {
     http.expectNone((req) => !req.url.includes('/tracks'));
   });
 
+  it('shows only the legal pages of the interface language in the footer', async () => {
+    const legal = () =>
+      Array.from(
+        element().querySelectorAll<HTMLAnchorElement>('footer .footer-links a'),
+        (link) => [link.textContent?.trim(), link.getAttribute('href')],
+      );
+
+    await setup(spanishBrowser, '/es/history');
+    http
+      .expectOne((req) => req.url.endsWith('/tracks'))
+      .flush({
+        data: [],
+        pagination: { limit: 30, nextCursor: null },
+      });
+    flushExtras();
+    await settle();
+    expect(legal()).toEqual([
+      ['Privacidad', '/privacidad'],
+      ['Términos', '/terminos'],
+    ]);
+
+    languageLink('en')?.click();
+    await settle();
+    expect(legal()).toEqual([
+      ['Privacy Policy', '/privacy'],
+      ['Terms', '/terms'],
+    ]);
+    http.expectNone((req) => !req.url.includes('/tracks'));
+  });
+
   it('keeps the selector and the profiles on the prelaunch page', async () => {
     await setup(englishBrowser, '/', '2026-12-20T12:00:00Z');
     http.expectNone((req) => req.url.endsWith('/today'));

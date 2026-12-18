@@ -1,14 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
   <g id="record">
-    <circle cx="60" cy="60" r="56" style="fill: var(--brand-record, #242326)" />
-    <g fill="none" stroke-width="1" style="stroke: var(--brand-groove, #49474c)">
+    <circle cx="60" cy="60" r="56" style="fill: var(--brand-record, #121418)" />
+    <g fill="none" stroke-width="1" style="stroke: var(--brand-groove, #343a45)">
       <circle cx="60" cy="60" r="49" />
       <circle cx="60" cy="60" r="44" />
       <circle cx="60" cy="60" r="39" />
       <circle cx="60" cy="60" r="34" />
       <circle cx="60" cy="60" r="29" />
     </g>
-    <circle cx="60" cy="60" r="22" style="fill: var(--brand-label, #8b79c6)" />
-    <circle cx="60" cy="60" r="3.5" style="fill: var(--brand-record, #242326)" />
+    <circle
+      cx="60"
+      cy="60"
+      r="21"
+      stroke-width="2"
+      style="fill: var(--brand-label, #192a42); stroke: var(--brand-ring, #eca126)"
+    />
+    <circle cx="60" cy="60" r="3.5" style="fill: var(--brand-record, #121418)" />
   </g>
 </svg>

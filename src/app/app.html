@@ -79,12 +79,24 @@
 }
 <main #content id="content" tabindex="-1"><router-outlet /></main>
 <footer class="site-footer">
-  <p>{{ text.shell.tagline }}</p>
-  <app-social-links />
-  <p class="footer-links">
-    <a routerLink="/privacidad" hreflang="es" lang="es">Privacidad</a> ·
-    <a routerLink="/terminos" hreflang="es" lang="es">Términos</a> ·
-    <a routerLink="/privacy" hreflang="en" lang="en">Privacy</a> ·
-    <a routerLink="/terms" hreflang="en" lang="en">Terms</a>
-  </p>
+  <div class="footer-inner">
+    <p class="footer-brand">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><use href="daywave-mark.svg#record" /></svg>
+      daywave
+    </p>
+    <p class="tagline">{{ text.shell.tagline }}</p>
+    <app-social-links />
+    <!-- Only the legal pages of the interface language: the other pair is one language switch away. -->
+    <p class="footer-links">
+      @if (i18n.language() === 'es') {
+        <a routerLink="/privacidad">{{ text.shell.privacyLink }}</a>
+        ·
+        <a routerLink="/terminos">{{ text.shell.termsLink }}</a>
+      } @else {
+        <a routerLink="/privacy">{{ text.shell.privacyLink }}</a>
+        ·
+        <a routerLink="/terms">{{ text.shell.termsLink }}</a>
+      }
+    </p>
+  </div>
 </footer>

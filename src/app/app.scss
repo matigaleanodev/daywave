@@ -1,10 +1,11 @@
 :host {
   display: flex;
   flex-direction: column;
+  // Short pages keep the colophon at the bottom of the window.
+  min-height: 100dvh;
 }
 
 .site-header,
-.site-footer,
 main {
   width: var(--edition-width);
   margin-inline: auto;
@@ -18,8 +19,9 @@ main {
   // The gap closes on the narrowest screens and is back to 0.75rem from 340 px on. When the brand,
   // the navigation and the tools do not fit in one row, the tools move to a second row on the end.
   gap: 0 clamp(0.375rem, 0.375rem + (100vw - 20rem) * 0.3, 0.75rem);
-  min-height: 4rem;
-  border-bottom: 1px solid var(--rule);
+  min-height: 4.25rem;
+  // The masthead rule: ink, a little heavier than the hairlines below it.
+  border-bottom: 2px solid var(--foreground);
 }
 
 .wordmark {
@@ -27,7 +29,7 @@ main {
   align-items: center;
   gap: 0.2em;
   min-height: 2.75rem;
-  font-size: clamp(1.35rem, 3.2vw, 1.8rem);
+  font-size: clamp(1.5rem, 3.6vw, 2rem);
   font-weight: 600;
   letter-spacing: -0.02em;
   text-decoration: none;
@@ -53,12 +55,21 @@ nav a {
   min-height: 44px;
   padding-inline: 0.23rem;
   text-decoration: none;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-nav a:is(:hover, [aria-current]) {
-  text-decoration: underline var(--accent) 2px;
-  text-underline-offset: 0.38em;
+// Ink marks the page you are on; ámbar answers the pointer.
+nav a:hover,
+.language-switch a:hover {
+  text-decoration: underline var(--edition-line) 3px;
+  text-underline-offset: 0.5em;
+}
+nav a[aria-current] {
+  text-decoration: underline var(--foreground) 2px;
+  text-underline-offset: 0.5em;
 }
 
 .header-tools {
@@ -81,21 +92,20 @@ nav a:is(:hover, [aria-current]) {
   min-width: 2.25rem;
   min-height: 44px;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 650;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.1em;
   text-decoration: none;
 }
 
 .language-switch a:hover {
   color: var(--foreground);
-  background: var(--hover-surface);
 }
 
 .language-switch a[aria-current] {
   color: var(--foreground);
-  text-decoration: underline var(--accent) 2px;
-  text-underline-offset: 0.38em;
+  text-decoration: underline var(--foreground) 2px;
+  text-underline-offset: 0.5em;
 }
 
 .theme-control {
@@ -116,21 +126,60 @@ nav a:is(:hover, [aria-current]) {
 }
 
 main {
-  margin-block-start: clamp(1.25rem, 4vw, 3.5rem);
+  flex: 1 0 auto;
+  margin-block-start: clamp(1.5rem, 5vw, 4rem);
 }
 
+// The colophon: a marino band across the page, closed on top by a double ámbar rule. Inside it
+// the muted, link and hover colors are the ones of a dark surface in both themes.
 .site-footer {
-  margin-block-start: clamp(2.5rem, 7vw, 5rem);
-  padding-block: 0.75rem 1.5rem;
-  border-top: 1px solid var(--rule);
-  color: var(--muted);
-  font-size: 0.875rem;
+  --muted: #c6c2b8;
+  --accent: var(--on-deep);
+  --hover-surface: rgb(243 232 213 / 0.1);
+  --focus: var(--on-deep);
+  margin-block-start: clamp(3rem, 8vw, 6rem);
+  background: var(--deep);
+  border-top: 5px double var(--edition-line);
+  color: var(--on-deep);
+  font-size: 0.9375rem;
   visibility: hidden;
+}
+
+.footer-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 3rem;
+  width: var(--edition-width);
+  margin-inline: auto;
+  padding-block: 2.5rem 2rem;
+}
+
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  font-size: min(1.9rem, 9vw);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.footer-brand svg {
+  width: 0.9em;
+  height: 0.9em;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(243 232 213 / 0.35);
 }
 
 .site-footer p {
   margin: 0;
   line-height: 1.5;
+}
+
+.tagline {
+  font: 520 clamp(1.4rem, 3.2vw, 2rem) / 1.15 var(--font-display);
+  letter-spacing: -0.01em;
 }
 
 .site-footer a {
@@ -142,7 +191,33 @@ main {
 }
 
 .site-footer a:hover {
-  color: var(--accent);
+  color: var(--edition-line);
+}
+
+@media (width >= 46rem) {
+  .footer-inner {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-areas:
+      'brand social'
+      'tag links';
+    align-items: center;
+  }
+  .footer-brand {
+    grid-area: brand;
+  }
+  .tagline {
+    grid-area: tag;
+  }
+  app-social-links {
+    grid-area: social;
+    justify-self: end;
+    margin-right: -0.8125rem;
+  }
+  .footer-links {
+    grid-area: links;
+    justify-self: end;
+    text-align: right;
+  }
 }
 
 // The empty heading excludes the frame where a page has been created but not yet bound: it has no

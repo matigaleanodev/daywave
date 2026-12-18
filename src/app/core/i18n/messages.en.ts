@@ -28,6 +28,8 @@ export const en: Messages = {
     fixtureBanner: 'Local demo. Made-up songs and covers; these are not published picks.',
     tagline: 'Daywave · One song shared every day.',
     social: 'Daywave on social media',
+    privacyLink: 'Privacy Policy',
+    termsLink: 'Terms',
     socialLink: (platform: string) => `Daywave on ${platform}`,
   },
   common: {

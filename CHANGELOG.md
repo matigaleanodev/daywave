@@ -2,6 +2,11 @@
 
 [Español](CHANGELOG.es.md)
 
+## 1.5.0
+
+- Final visual identity: linen, navy and amber palette across the interface, favicon, app icons, web manifest and social preview card.
+- Editorial layout refinements for the daily edition, the pre-launch page, the archive and the footer, with better readability on mobile and at large text sizes.
+
 ## 1.4.0
 
 - Adds Spanish and English navigation, language-specific metadata, and official profiles in the footer.

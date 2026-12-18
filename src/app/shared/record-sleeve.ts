@@ -23,8 +23,10 @@ import { VinylRecord } from './vinyl-record';
       /* Clips the turning square so it never adds horizontal scroll. */
       border-radius: 50%;
       overflow: clip;
-      /* At rest it stays slightly tucked in. */
-      translate: -3% 0;
+      /* On the dark page the black body is close to the background: a lino hairline gives it an edge. */
+      box-shadow: 0 0 0 1px var(--brand-edge);
+      /* At rest it sits fully out of the sleeve, so its lettering and marino label keep their presence. */
+      translate: 0 0;
     }
     @media (prefers-reduced-motion: no-preference) {
       .record {

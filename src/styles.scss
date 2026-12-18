@@ -71,8 +71,22 @@ p:not(.edition-prose) {
   font-weight: 650;
   line-height: 1.25;
 }
+// Ámbar is the hover fill, so the label turns to marino on it.
+.edition-action:not([aria-disabled='true']):is(:hover, :active) {
+  color: var(--on-primary-hover);
+}
 .edition-action[aria-disabled='true'] {
   color: var(--muted);
+}
+// The loading skeleton keeps its copy as one block beside the sleeve, not on the text rows.
+.edition-loading > .edition-copy {
+  display: block;
+  grid-area: mast / artist / album / artist;
+}
+@media (width >= 36rem) {
+  .edition-loading > .edition-copy {
+    grid-area: mast / artist / note / artist;
+  }
 }
 .edition-link {
   color: var(--accent);

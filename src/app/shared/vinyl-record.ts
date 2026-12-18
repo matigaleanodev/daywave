@@ -73,20 +73,23 @@ let instances = 0;
       font-weight: 700;
     }
     .rim {
-      fill: var(--brand-label);
+      fill: var(--brand-ring);
       font-size: 3.6px;
       letter-spacing: 1.1px;
     }
+    /* The label is marino with a thin ámbar ring; the lettering is lino and the number ámbar. */
     .label {
       fill: var(--brand-label);
+      stroke: var(--brand-ring);
+      stroke-width: 0.9;
     }
     .label-text {
-      fill: #1b1726;
+      fill: var(--brand-paper);
       font-size: 4px;
       letter-spacing: 0.55px;
     }
     .number {
-      fill: #1b1726;
+      fill: var(--brand-ring);
       font-family: var(--font-display);
       font-size: 7.5px;
       font-weight: 600;

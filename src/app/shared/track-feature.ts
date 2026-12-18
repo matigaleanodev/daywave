@@ -35,6 +35,18 @@ export class TrackFeature {
     if (this.extra() || !date.startsWith('2027-')) return null;
     return String((Date.parse(date) - editionStart) / millisecondsPerDay + 1).padStart(3, '0');
   });
+  /**
+   * The title is the protagonist, so its size steps down with its length instead of letting a long
+   * title fill the screen. Characters, not words: a title in a script without spaces wraps anywhere.
+   */
+  protected readonly titleSize = computed((): 'display' | 'mid' | 'long' => {
+    const length = [...this.track().title].length;
+    return length > 52 ? 'long' : length > 24 ? 'mid' : 'display';
+  });
+  /** Tracking is tuned for Latin capitals: joined and Asian scripts keep their natural spacing. */
+  protected readonly nonLatin = computed(() =>
+    /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(this.track().title),
+  );
   /** Taken from the validated Spotify link, so the player and the link always match. */
   protected readonly trackUri = computed(
     () => `spotify:track:${new URL(this.track().spotifyUrl).pathname.split('/')[2]}`,

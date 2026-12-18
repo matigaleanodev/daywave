@@ -6,38 +6,55 @@
   text-underline-offset: 0.2em;
 }
 
+// Prelaunch: the title is set in three lines that never break inside a line, and the sleeve of
+// edition 001 sits at the end of the page. The sizes keep the longest line clear of the sleeve.
 .launch-title {
-  max-width: 12ch;
-  margin-block: 1.1rem 1rem;
-  font-size: clamp(2.75rem, 10vw, 7.25rem);
+  margin-block: 1rem 0;
+  font-weight: 500;
+  font-size: clamp(3rem, 13.5vw, 6rem);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
   text-wrap: wrap;
 }
+// Below the two-column width a line may break inside a word, so big text never scrolls sideways.
+.launch-title span {
+  overflow-wrap: anywhere;
+}
+.launch-slogan {
+  margin: 1.75rem 0 0;
+  font-size: clamp(1.05rem, 2.6vw, 1.4rem);
+  line-height: 1.2;
+  font-weight: 650;
+}
+.launch-bar {
+  max-width: 22rem;
+  margin-top: 2rem;
+  border-top: 1px solid var(--foreground);
+}
 @media (width >= 46rem) {
+  .edition-launch {
+    padding-right: min(24rem, 40%);
+  }
   .launch-title {
-    max-width: 9.5ch;
+    font-size: clamp(3.2rem, 8.6vw, 7.5rem);
+  }
+  .launch-title span {
+    white-space: nowrap;
   }
 }
-// Prelaunch rules: the borders keep their space and their twins are drawn from the left.
+// Prelaunch rule: the border keeps its space and its twin is drawn from the left.
 @media (prefers-reduced-motion: no-preference) {
   .edition-launch {
     border-block-color: transparent;
   }
-  .edition-launch::before,
-  .edition-launch::after {
+  .edition-launch::before {
     content: '';
     position: absolute;
+    top: -5px;
     right: 0;
     left: 0;
+    border-top: 5px double var(--edition-line);
     transform-origin: left;
     animation: draw-rule var(--motion-draw) var(--motion-ease) backwards;
-  }
-  .edition-launch::before {
-    top: -5px;
-    border-top: 5px double var(--edition-line);
-  }
-  .edition-launch::after {
-    bottom: -3px;
-    border-top: 3px solid var(--edition-line);
-    animation-delay: 380ms;
   }
 }

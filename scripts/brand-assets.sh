@@ -18,7 +18,7 @@ cp public/fonts/newsreader-latin.woff2 public/fonts/source-sans-3-latin.woff2 "$
 # La marca se dibuja solo en los SVG de public/. Comprobar que el isotipo conserve su símbolo.
 grep -q 'id="record"' "$work/daywave-mark.svg" || { echo 'daywave-mark.svg sin #record.' >&2; exit 1; }
 
-paper='#F2EFE8' ink='#232040' muted='#5A5167' violet='#413474'
+paper='#F3E8D5' ink='#192A42' muted='#4F5A68' amber='#ECA126' amber_text='#8A5200'
 mark() { echo "<img src=\"daywave-mark.svg\" width=\"$1\" height=\"$1\" alt=\"\">"; }
 
 page() { # nombre ancho alto fondo contenido
@@ -52,9 +52,9 @@ page social-card 1200 630 "$paper" "$(cat <<HTML
   <div style="display:flex;align-items:center;gap:.2em;font-size:56px;font-weight:600;letter-spacing:-.02em">
     $(mark 50) daywave
   </div>
-  <section style="border-block:3px solid $violet;padding:32px 0 40px">
+  <section style="border-block:3px solid $amber;padding:32px 0 40px">
     <h1 style="margin:0 0 20px;font-family:Newsreader,Georgia,serif;font-weight:520;font-size:84px;line-height:.99;letter-spacing:-.034em;text-wrap:balance">Una canción compartida cada día.</h1>
-    <p lang="en" style="margin:0;font-size:36px;font-weight:600;color:$violet">One day. One song. One world.</p>
+    <p lang="en" style="margin:0;font-size:36px;font-weight:600;color:$amber_text">One day. One song. One world.</p>
   </section>
   <p style="margin:0;font-size:28px;color:$muted">daywave.matiasgaleano.dev</p>
 </main>

@@ -30,8 +30,10 @@ import { VinylRecord } from './vinyl-record';
       width: 70%;
       aspect-ratio: 1;
       padding: 1.1rem;
-      background: var(--surface);
-      border: 1px solid var(--rule);
+      background: var(--sleeve-bg);
+      color: var(--sleeve-fg);
+      border: 1px solid var(--sleeve-bg);
+      border-radius: var(--art-radius);
     }
     .wordmark {
       font: 600 1.7rem/1 var(--font-body);
@@ -42,7 +44,7 @@ import { VinylRecord } from './vinyl-record';
       align-self: start;
       justify-self: start;
       margin: 1.4rem 0 0 1.1rem;
-      color: var(--edition-accent);
+      color: var(--sleeve-folio);
       font: 520 clamp(3.5rem, 15vw, 5.75rem) / 0.78 var(--font-display);
       letter-spacing: -0.045em;
     }
@@ -55,6 +57,7 @@ import { VinylRecord } from './vinyl-record';
       /* Clips the rotation so the record never adds horizontal scroll while it rolls. */
       border-radius: 50%;
       overflow: clip;
+      box-shadow: 0 0 0 1px var(--brand-edge);
     }
     @media (width >= 46rem) {
       :host {
@@ -62,7 +65,7 @@ import { VinylRecord } from './vinyl-record';
         top: 50%;
         right: 0;
         /* The share cap keeps the sleeve clear of the title on narrow two-column widths. */
-        width: min(21.5rem, 43%);
+        width: min(24rem, 40%);
         margin: 0;
         translate: 0 -50%;
       }

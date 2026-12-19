@@ -2,6 +2,11 @@
 
 [Español](CHANGELOG.es.md)
 
+## 1.5.1
+
+- Header, footer and archive logos now show the final navy and amber mark: the mark and icons are versioned so browsers drop the previous identity from cache.
+- The header logo gets a light edge in dark mode so the vinyl stands out against the navy background.
+
 ## 1.5.0
 
 - Final visual identity: linen, navy and amber palette across the interface, favicon, app icons, web manifest and social preview card.

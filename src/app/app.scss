@@ -40,6 +40,8 @@ main {
   width: 0.9em;
   height: 0.9em;
   flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--brand-edge);
 }
 
 nav {

@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md)
 
+## 1.5.1
+
+- Los logos del header, el pie y el archivo muestran la marca definitiva en marino y ámbar: la marca y los iconos se versionan para que los navegadores descarten de la caché la identidad anterior.
+- El logo del header suma un aro claro en modo oscuro para que el vinilo se distinga sobre el fondo marino.
+
 ## 1.5.0
 
 - Identidad visual definitiva: paleta lino, marino y ámbar en la interfaz, el favicon, los iconos, el manifest y la tarjeta de previsualización social.

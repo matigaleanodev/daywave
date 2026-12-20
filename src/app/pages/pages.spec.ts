@@ -780,8 +780,8 @@ describe('Public pages', () => {
   });
 
   it('shows configured annual Spotify playlists only in history', async () => {
-    const url = 'https://open.spotify.com/playlist/0123456789abcdefghijkl';
-    const nextUrl = 'https://open.spotify.com/playlist/abcdefghijkl0123456789';
+    const url = 'https://open.spotify.com/playlist/SyntheticPlaylist00001';
+    const nextUrl = 'https://open.spotify.com/playlist/SyntheticPlaylist00002';
     Object.assign(environment, {
       spotifyPlaylists: {
         '2027': url + '?si=sharing-token',
@@ -852,8 +852,8 @@ describe('Public pages', () => {
   });
 
   it('offers the annual playlist player only for years the operator verified', async () => {
-    const url = 'https://open.spotify.com/playlist/0123456789abcdefghijkl';
-    const nextUrl = 'https://open.spotify.com/playlist/abcdefghijkl0123456789';
+    const url = 'https://open.spotify.com/playlist/SyntheticPlaylist00001';
+    const nextUrl = 'https://open.spotify.com/playlist/SyntheticPlaylist00002';
     Object.assign(environment, {
       spotifyPlaylists: { '2027': url, '2028': nextUrl },
       spotifyPlaylistPlayers: [],
@@ -886,7 +886,7 @@ describe('Public pages', () => {
   it('keeps external Spotify links out of fixture mode', async () => {
     Object.assign(environment, {
       fixtures: true,
-      spotifyPlaylists: { '2027': 'https://open.spotify.com/playlist/0123456789abcdefghijkl' },
+      spotifyPlaylists: { '2027': 'https://open.spotify.com/playlist/SyntheticPlaylist00001' },
     });
 
     await harness.navigateByUrl('/history');

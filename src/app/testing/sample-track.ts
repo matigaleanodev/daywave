@@ -13,8 +13,8 @@ export const sampleTrack = {
 
 /** Synthetic Spotify fields that older API versions still send. */
 export const legacySpotify = {
-  spotifyTrackId: '1234567890123456789012',
-  spotifyUrl: 'https://open.spotify.com/track/1234567890123456789012',
+  spotifyTrackId: 'SyntheticTrackId000001',
+  spotifyUrl: 'https://open.spotify.com/track/SyntheticTrackId000001',
 } as const;
 
 export const legacySampleTrack = { ...sampleTrack, ...legacySpotify } as const satisfies Track;
@@ -39,8 +39,8 @@ export const sampleExtra = {
 
 export const legacySampleExtra = {
   ...sampleExtra,
-  spotifyTrackId: '2234567890123456789012',
-  spotifyUrl: 'https://open.spotify.com/track/2234567890123456789012',
+  spotifyTrackId: 'SyntheticExtraId000001',
+  spotifyUrl: 'https://open.spotify.com/track/SyntheticExtraId000001',
 } as const satisfies Extra;
 
 export function apiError(code: ErrorResponse['error']['code']): ErrorResponse {

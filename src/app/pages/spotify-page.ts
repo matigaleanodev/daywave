@@ -36,7 +36,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
         <p>
           Daywave doesn't store Spotify data: no song, artist or album identifiers, links, album
           artwork, availability or popularity data, nor Spotify's answers. None of it is kept in its
-          database, files or logs.
+          database, files or logs. Backups of the database made before its cleanup in December 2026
+          may still hold Spotify data from the previous version until they expire or are deleted, no
+          later than January 31, 2027.
         </p>
         <p>
           It keeps only its own decisions: which recording of each song it identified and whether
@@ -131,7 +133,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
         <p>
           Daywave no guarda datos de Spotify: ni identificadores de canciones, artistas o álbumes,
           ni enlaces, portadas, datos de disponibilidad o popularidad, ni las respuestas de Spotify.
-          Nada de eso queda en su base de datos, en archivos ni en registros.
+          Nada de eso queda en su base de datos, en archivos ni en registros. Las copias de
+          seguridad de la base hechas antes de su limpieza de diciembre de 2026 todavía pueden
+          conservar datos de Spotify de la versión anterior hasta que venzan o se borren, a más
+          tardar el 31 de enero de 2027.
         </p>
         <p>
           Solo conserva sus propias decisiones: qué grabación de cada canción identificó y si esa

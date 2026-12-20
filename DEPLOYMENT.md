@@ -96,3 +96,4 @@ The preview uses the real API. The backend must allow the browser origin through
 
 - `corsAllowedOrigins` in `daywave-api` (`deploy/production.json`) must include `https://daywave.matiasgaleano.dev`, without a trailing slash.
 - If the API URL changes, update `apiBaseUrl` and publish a frontend release.
+- The release that publishes `/datos-de-spotify` and `/spotify-data` goes out only after the API's Spotify data cleanup (`spotify-purge` with `--verify` at 0) and after deleting the legacy `spotify-links.json` files: the page states that Daywave keeps no Spotify data. Its backup sentence holds only if the on-demand backups taken before the cleanup are deleted, and the point-in-time recovery window ends, no later than January 31, 2027.

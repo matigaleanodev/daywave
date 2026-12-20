@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md)
 
+## 1.6.0
+
+- Resuelve la reproducción y las portadas de ediciones visibles bajo demanda mediante la API de Daywave.
+- Agrega una política pública sobre datos de Spotify en inglés y español y usa el arte de Daywave para las vistas previas sociales.
+
 ## 1.5.1
 
 - Los logos del header, el pie y el archivo muestran la marca definitiva en marino y ámbar: la marca y los iconos se versionan para que los navegadores descarten de la caché la identidad anterior.

@@ -118,12 +118,69 @@ test('missing, future or unpublished editions never reach Spotify', async () => 
   assert.deepEqual(spotifyCalls(), []);
 });
 
+const invalidIds = ['', 'invalid/id', trackId.slice(0, 21), `${trackId}?market=AR`];
+
 test('an edition without a usable Spotify reference is not resolved', async () => {
-  for (const id of [undefined, '', 'invalid/id', trackId.slice(0, 21), `${trackId}?market=AR`]) {
+  // Un ID inválido dentro de la edición (API vieja) es una edición sin portada.
+  for (const id of invalidIds) {
     editions.set(date, { status: 'found', track: { date, spotifyTrackId: id } });
     assert.deepEqual(await resolver().resolve(date, env), { kind: 'not-found' });
   }
+  // Sin ID en la edición, la pista que no se puede resolver deja la portada no disponible, sin
+  // cachear: puede resolverse en el pedido siguiente.
+  for (const id of [undefined, null, ...invalidIds]) {
+    editions.set(date, { status: 'found', trackId: async () => id });
+    assert.deepEqual(await resolver().resolve(date, env), {
+      kind: 'unavailable',
+      cacheable: false,
+    });
+  }
+  editions.set(date, { status: 'found', track: { date } });
+  assert.deepEqual(await resolver().resolve(date, env), { kind: 'unavailable', cacheable: false });
   assert.deepEqual(spotifyCalls(), []);
+  assert.deepEqual([...cache.entries.keys()], []);
+});
+
+test('an unresolved track is not remembered: the next request can still resolve it', async () => {
+  const covers = resolver();
+  editions.set(date, { status: 'found', trackId: async () => null });
+  assert.equal((await covers.resolve(date, env)).kind, 'unavailable');
+  respond(tokenUrl, Response.json(tokenBody()));
+  respond(trackUrl(trackId), Response.json(spotifyTrack()));
+  editions.set(date, { status: 'found', trackId: async () => trackId });
+  assert.deepEqual(await covers.resolve(date, env), {
+    kind: 'redirect',
+    url: image640,
+    maxAge: 3600,
+  });
+});
+
+test('a cached cover is served without resolving the track again', async () => {
+  let resolutions = 0;
+  const resolving = (id) => ({
+    status: 'found',
+    trackId: async () => {
+      resolutions += 1;
+      return id;
+    },
+  });
+  respond(tokenUrl, Response.json(tokenBody()));
+  respond(trackUrl(trackId), Response.json(spotifyTrack()));
+  editions.set(date, resolving(trackId));
+  assert.equal((await resolver().resolve(date, env)).url, image640);
+  assert.equal(resolutions, 1);
+
+  // Con la portada en caché, una resolución caída (null) no impide servirla.
+  editions.set(date, resolving(null));
+  const outcome = await resolver().resolve(date, env);
+  assert.deepEqual(outcome, { kind: 'redirect', url: image640, maxAge: 3600 });
+  assert.equal(resolutions, 1);
+  assert.equal(spotifyCalls().length, 2);
+
+  // La visibilidad se sigue consultando antes que la caché.
+  editions.set(date, { status: 'missing' });
+  assert.deepEqual(await resolver().resolve(date, env), { kind: 'not-found' });
+  assert.equal(resolutions, 1);
 });
 
 test('a failing Daywave API degrades to the fallback without calling Spotify', async () => {

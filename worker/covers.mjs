@@ -136,10 +136,11 @@ const notFound = () => ({ kind: 'not-found' });
 
 /**
  * @param {object} options
- * @param {(date: string, extraId?: string) => Promise<{status: 'found', track: {spotifyTrackId: string}} | {status: 'missing' | 'failed'}>} options.findEdition
- *   Edición pública según la API de Daywave, con el ID de pista resuelto en ese momento: la diaria
- *   de la fecha o, con `extraId`, esa edición extraordinaria. Es la única fuente de visibilidad.
- *   El ID solo se usa para esta consulta: no entra en ninguna caché ni en los registros.
+ * @param {(date: string, extraId?: string) => Promise<{status: 'found', track?: {spotifyTrackId?: string}, trackId?: () => Promise<string | null>} | {status: 'missing' | 'failed'}>} options.findEdition
+ *   Edición pública según la API de Daywave: la diaria de la fecha o, con `extraId`, esa edición
+ *   extraordinaria. Es la única fuente de visibilidad y no consulta Spotify. El ID de pista llega
+ *   en `track.spotifyTrackId` (API vieja) o se pide con `trackId()` solo si la portada no está en
+ *   caché. El ID solo se usa para esta consulta: no entra en ninguna caché ni en los registros.
  * @param {typeof fetch} [options.fetch]
  * @param {Cache} [options.cache] Cache API de la ubicación; sin ella, solo memoria.
  * @param {string} [options.cacheBase] Prefijo de las claves; en producción, el origen del sitio.
@@ -419,16 +420,22 @@ export function createCoverResolver({
     const edition = await (extraId === undefined ? findEdition(date) : findEdition(date, extraId));
     if (edition.status === 'failed') return unavailable();
     if (edition.status !== 'found') return notFound();
-    const id = edition.track?.spotifyTrackId;
-    if (typeof id !== 'string' || !spotifyId.test(id)) return notFound();
+    const legacyId = edition.track?.spotifyTrackId;
+    if (legacyId !== undefined && !(typeof legacyId === 'string' && spotifyId.test(legacyId))) {
+      return notFound();
+    }
 
-    // La edición es la clave: el ID de Spotify no se guarda en ninguna caché.
+    // La edición es la clave: el ID de Spotify no se guarda en ninguna caché. Una portada en caché
+    // se sirve sin resolver la pista: cada vista no se convierte en consultas a Spotify.
     const key = extraId === undefined ? `daily/${date}` : `extra/${date}/${extraId}`;
     const hit = await cached(key);
     if (hit) return hit;
     const failure = failures.get(key);
     if (failure && failure.until > now()) return failure.outcome;
     if (await blocked()) return unavailable();
+
+    const id = legacyId ?? (typeof edition.trackId === 'function' ? await edition.trackId() : null);
+    if (typeof id !== 'string' || !spotifyId.test(id)) return unavailable(false);
 
     let pending = inflight.get(key);
     if (!pending) {

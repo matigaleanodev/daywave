@@ -152,7 +152,8 @@ async function findPlayback(date, timeZone, extraId) {
       headers: { Accept: 'application/json' },
       redirect: 'manual',
       cache: 'no-store',
-      signal: AbortSignal.timeout(3000),
+      // La API corta su resolución a los 6 s: el Worker espera un poco más para no cortar antes.
+      signal: AbortSignal.timeout(7000),
     });
   } catch {
     return { status: 'failed' };
@@ -224,12 +225,23 @@ function coverResolver() {
   covers ??= createCoverResolver({
     // `/covers/:date` solo consulta la edición diaria: nunca resuelve una extraordinaria del día.
     // El ID llega resuelto por la API en este momento y el resolvedor no lo guarda.
+    // Visibilidad con el endpoint editorial (no consulta Spotify); la pista se resuelve solo si
+    // la portada no está en caché.
     findEdition: async (date, extraId) => {
-      const playback = await resolvePlayback(date, 'Pacific/Kiritimati', extraId);
-      if (playback.status === 'found') {
-        return { status: 'found', track: { spotifyTrackId: playback.trackId } };
-      }
-      return { status: playback.status === 'missing' ? 'missing' : 'failed' };
+      const zone = 'Pacific/Kiritimati';
+      const edition = await (extraId === undefined
+        ? findEdition(date, zone)
+        : findExtra(date, extraId));
+      if (edition.status !== 'found') return edition;
+      const legacyId = playbackTrackId(edition.track, false);
+      if (legacyId) return { status: 'found', track: { spotifyTrackId: legacyId } };
+      return {
+        status: 'found',
+        trackId: async () => {
+          const playback = await findPlayback(date, zone, extraId);
+          return playback.status === 'found' ? playback.trackId : null;
+        },
+      };
     },
     cache: globalThis.caches?.default,
     cacheBase: siteUrl,

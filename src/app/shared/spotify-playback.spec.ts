@@ -1,6 +1,6 @@
 import { watchPlayback } from './spotify-playback';
 
-const uri = 'spotify:track:1234567890123456789012';
+const uri = 'spotify:track:SyntheticTrackId000001';
 const playing = {
   isPaused: false,
   isBuffering: false,
@@ -91,7 +91,7 @@ describe('watchPlayback', () => {
   });
 
   it('ignores another track and malformed payloads', () => {
-    send({ ...playing, playingURI: 'spotify:track:abcdefghijklmnopqrstuv' });
+    send({ ...playing, playingURI: 'spotify:track:SyntheticTrackId000002' });
     send(undefined);
     send(null);
     send('playing');

@@ -1,12 +1,21 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { environment } from '../../environments/environment';
+import { SpotifyPlayers, type SpotifyEmbedController } from './spotify-players';
 import { SongPlayback } from './spotify-playback';
 import { TrackFeature } from './track-feature';
 import { spanishBrowser } from '../testing/languages';
-import { sampleExtra } from '../testing/sample-track';
+import { apiError, sampleExtra, sampleTrackWithEditorial } from '../testing/sample-track';
 import { BROWSER_LANGUAGES } from '../core/i18n/i18n';
+import { WORKER_ROUTES } from '../core/playback-api';
 
-beforeEach(() => TestBed.configureTestingModule({ providers: [spanishBrowser] }));
+beforeEach(() =>
+  TestBed.configureTestingModule({
+    providers: [spanishBrowser, provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+  }),
+);
 
 function render(description: string): HTMLElement {
   const fixture = TestBed.createComponent(TrackFeature);
@@ -16,7 +25,7 @@ function render(description: string): HTMLElement {
     artist: 'Sample artist',
     album: 'Sample album',
     releaseYear: 2020,
-    spotifyUrl: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
+    spotifyUrl: 'https://open.spotify.com/track/xxxxxxxxxxxxxxxxxxxxx1',
     description,
   });
   fixture.detectChanges();
@@ -72,7 +81,7 @@ describe('TrackFeature record', () => {
       artist: 'Sample artist',
       album: 'Sample album',
       releaseYear: 2020,
-      spotifyUrl: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
+      spotifyUrl: 'https://open.spotify.com/track/xxxxxxxxxxxxxxxxxxxxx1',
     });
     fixture.detectChanges();
     const art = (fixture.nativeElement as HTMLElement).querySelector('app-record-sleeve')!;
@@ -153,7 +162,7 @@ describe('TrackFeature title', () => {
       artist: 'Sample artist',
       album: 'Sample album',
       releaseYear: 2020,
-      spotifyUrl: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
+      spotifyUrl: 'https://open.spotify.com/track/xxxxxxxxxxxxxxxxxxxxx1',
     });
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).querySelector('h1')!;
@@ -176,5 +185,134 @@ describe('TrackFeature title', () => {
     for (const title of ['夜明けのうた', 'Ансамбль примеров', 'أغنية الصباح', 'Ἀρχή']) {
       expect(heading(title).classList).toContain('non-latin');
     }
+  });
+});
+
+describe('TrackFeature without Spotify data', () => {
+  const id = 'x'.repeat(21) + '2';
+  const controller = {
+    addListener: vi.fn(),
+    pause: vi.fn(),
+    destroy: vi.fn(),
+  } satisfies SpotifyEmbedController;
+  const players = {
+    create: vi.fn(async (element: HTMLElement): Promise<SpotifyEmbedController> => {
+      element.replaceWith(Object.assign(document.createElement('iframe'), { src: 'about:blank' }));
+      return controller;
+    }),
+    release: vi.fn(),
+  };
+
+  function renderCurrent(workerRoutes = true) {
+    TestBed.overrideProvider(SpotifyPlayers, { useValue: players });
+    TestBed.overrideProvider(WORKER_ROUTES, { useValue: workerRoutes });
+    const fixture = TestBed.createComponent(TrackFeature);
+    fixture.componentRef.setInput('track', sampleTrackWithEditorial);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+    const open = async () => {
+      element.querySelector<HTMLButtonElement>('app-spotify-listen button')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    return { fixture, element, http, open };
+  }
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    vi.clearAllMocks();
+  });
+
+  it('shows the whole edition and asks nothing until the player opens', () => {
+    const { element, http } = renderCurrent();
+    expect(element.querySelector('h1')?.textContent).toContain('Test track');
+    expect(element.querySelector('.artist')?.textContent).toContain('Test artist');
+    expect(element.querySelector('.album')?.textContent).toContain('Test album, 1999');
+    expect(element.querySelector('.editorial-note')?.textContent).toContain('Test selection only.');
+    const listen = element.querySelector<HTMLAnchorElement>('a.listen')!;
+    expect(listen.getAttribute('href')).toBe('/listen/tracks/2027-01-01');
+    expect(listen.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(element.querySelector('app-spotify-attribution')).toBeTruthy();
+    http.expectNone(() => true);
+    expect(players.create).not.toHaveBeenCalled();
+  });
+
+  it('shows no Spotify link where no Worker serves the origin and no older API sent one', () => {
+    const { element } = renderCurrent(false);
+    expect(element.querySelector('a.listen')).toBeNull();
+    expect(element.querySelector('app-spotify-listen button')).toBeTruthy();
+  });
+
+  it('resolves the playback when the player opens and plays it', async () => {
+    const { element, http, open } = renderCurrent();
+    const opening = open();
+    http
+      .expectOne((request) => request.url.endsWith('/tracks/2027-01-01/spotify'))
+      .flush({ data: { spotifyTrackId: id, spotifyUrl: 'https://open.spotify.com/track/' + id } });
+    await opening;
+    expect(players.create).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      'spotify:track:' + id,
+      152,
+    );
+    expect(element.querySelector('iframe')).toBeTruthy();
+  });
+
+  it('keeps the edition and offers a retry when the playback is unavailable', async () => {
+    const { fixture, element, http, open } = renderCurrent();
+    const opening = open();
+    http
+      .expectOne(() => true)
+      .flush(apiError('PLAYBACK_UNAVAILABLE'), { status: 503, statusText: 'Unavailable' });
+    await opening;
+    fixture.detectChanges();
+    const alert = element.querySelector('.player-unavailable [role="alert"]');
+    expect(alert?.textContent).toContain('El reproductor no está disponible ahora');
+    expect(players.create).not.toHaveBeenCalled();
+    expect(element.querySelector('h1')?.textContent).toContain('Test track');
+    expect(element.querySelector('.editorial-note')?.textContent).toContain('Test selection only.');
+
+    element.querySelector<HTMLButtonElement>('.player-unavailable button')!.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.player-unavailable button')?.textContent).toContain(
+      'Reintentando',
+    );
+    http.expectOne(() => true).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(element.querySelector('.player-unavailable [role="alert"]')).toBeTruthy();
+
+    element.querySelector<HTMLButtonElement>('.player-unavailable button')!.click();
+    http
+      .expectOne(() => true)
+      .flush({ data: { spotifyTrackId: id, spotifyUrl: 'https://open.spotify.com/track/' + id } });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('.player-unavailable')).toBeNull();
+    expect(players.create).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      'spotify:track:' + id,
+      152,
+    );
+  });
+
+  it('asks again after closing, and keeps nothing in browser storage', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const { fixture, element, http, open } = renderCurrent();
+    const playback = {
+      data: { spotifyTrackId: id, spotifyUrl: 'https://open.spotify.com/track/' + id },
+    };
+    let opening = open();
+    http.expectOne(() => true).flush(playback);
+    await opening;
+    element.querySelector<HTMLButtonElement>('app-spotify-listen button')!.click();
+    fixture.detectChanges();
+    opening = open();
+    http.expectOne(() => true).flush(playback);
+    await opening;
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 });

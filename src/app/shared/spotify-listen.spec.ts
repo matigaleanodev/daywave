@@ -22,7 +22,7 @@ describe('SpotifyListen', () => {
     release: vi.fn(),
   };
 
-  const render = (uri = 'spotify:track:1234567890123456789012') => {
+  const render = (uri = 'spotify:track:SyntheticTrackId000001') => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -34,7 +34,7 @@ describe('SpotifyListen', () => {
     const fixture = TestBed.createComponent(SpotifyListen);
     fixture.componentRef.setInput('uri', uri);
     fixture.componentRef.setInput('subject', 'Slide Away, de Oasis');
-    fixture.componentRef.setInput('url', 'https://open.spotify.com/track/1234567890123456789012');
+    fixture.componentRef.setInput('url', 'https://open.spotify.com/track/SyntheticTrackId000001');
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     return { fixture, element, button: element.querySelector('button')! };
@@ -70,7 +70,7 @@ describe('SpotifyListen', () => {
     expect(button.getAttribute('aria-label')).toBe('Ocultar reproductor: Slide Away, de Oasis');
     expect(players.create).toHaveBeenCalledWith(
       expect.any(HTMLElement),
-      'spotify:track:1234567890123456789012',
+      'spotify:track:SyntheticTrackId000001',
       152,
     );
     expect(element.querySelector('iframe')?.title).toBe(
@@ -109,7 +109,7 @@ describe('SpotifyListen', () => {
     const { fixture, element, button } = render();
     button.click();
     await settle(fixture);
-    fixture.componentRef.setInput('uri', 'spotify:track:abcdefghijklmnopqrstuv');
+    fixture.componentRef.setInput('uri', 'spotify:track:SyntheticTrackId000002');
     fixture.detectChanges();
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(players.release).toHaveBeenCalledWith(controller);
@@ -124,7 +124,7 @@ describe('SpotifyListen', () => {
     const alert = element.querySelector('[role="alert"]')!;
     expect(alert.textContent).toContain('No pudimos cargar el reproductor');
     const link = alert.querySelector('a')!;
-    expect(link.getAttribute('href')).toBe('https://open.spotify.com/track/1234567890123456789012');
+    expect(link.getAttribute('href')).toBe('https://open.spotify.com/track/SyntheticTrackId000001');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
@@ -180,7 +180,7 @@ describe('SpotifyListen', () => {
               isBuffering: false,
               duration: 30_000,
               position: 1000,
-              playingURI: 'spotify:track:1234567890123456789012',
+              playingURI: 'spotify:track:SyntheticTrackId000001',
             },
           },
         }),
@@ -200,7 +200,7 @@ describe('SpotifyListen', () => {
         report(element);
         if (action === 'closing the player') button.click();
         if (action === 'changing the song') {
-          fixture.componentRef.setInput('uri', 'spotify:track:abcdefghijklmnopqrstuv');
+          fixture.componentRef.setInput('uri', 'spotify:track:SyntheticTrackId000002');
         }
         if (action === 'leaving the view') fixture.destroy();
         else fixture.detectChanges();

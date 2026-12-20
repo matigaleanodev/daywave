@@ -15,9 +15,11 @@ const track = {
   releaseYear: 1994,
   description: 'Esta nota en español se muestra en la aplicación.',
   descriptionEn: 'We picked it for the words "stay" and <return>.',
-  coverUrl: 'https://i.scdn.co/image/album',
-  spotifyTrackId: '4JlpoTqWdPewEGsnKcZ6ZG',
 };
+// Synthetic only: the current API sends no Spotify data with the edition.
+const trackId = 'x'.repeat(21) + '1';
+const spotifyUrl = `https://open.spotify.com/track/${trackId}`;
+const legacyTrack = { ...track, spotifyTrackId: trackId, spotifyUrl };
 const headers = {
   'Content-Type': 'text/html; charset=utf-8',
   'Content-Security-Policy': "frame-ancestors 'none'",
@@ -70,6 +72,16 @@ afterEach(() => {
 function mockTrack(date, status, body) {
   upstream.set(`${config.apiBaseUrl}/tracks/${date}?timezone=UTC`, Response.json(body, { status }));
 }
+
+function mockPlayback(date, status, body) {
+  upstream.set(
+    `${config.apiBaseUrl}/tracks/${date}/spotify?timezone=UTC`,
+    Response.json(body, { status }),
+  );
+}
+const playback = (id = trackId) => ({
+  data: { spotifyTrackId: id, spotifyUrl: `https://open.spotify.com/track/${id}` },
+});
 
 const request = (path, init) => mf.dispatchFetch(site + path, init);
 
@@ -125,8 +137,11 @@ test('renders an editorial Player Card on the Angular edition and preserves fram
 
 test('serves the Spotify embed with frame permission limited to X and without autoplay', async () => {
   mockTrack(date, 200, { data: track });
+  mockPlayback(date, 200, playback());
   const response = await request(`/player/${date}`);
   assert.equal(response.status, 200);
+  // The page carries the track ID: no CDN or browser keeps it.
+  assert.equal(response.headers.get('cache-control'), 'no-store');
   const policy = response.headers.get('content-security-policy');
   assert.ok(policy.includes("default-src 'none'"));
   assert.ok(policy.includes('frame-src https://open.spotify.com'));
@@ -137,10 +152,7 @@ test('serves the Spotify embed with frame permission limited to X and without au
   assert.equal(response.headers.get('x-frame-options'), null);
   const { document } = new JSDOM(await response.text()).window;
   const iframe = document.querySelector('iframe');
-  assert.equal(
-    iframe.src,
-    `https://open.spotify.com/embed/track/${track.spotifyTrackId}?utm_source=generator`,
-  );
+  assert.equal(iframe.src, `https://open.spotify.com/embed/track/${trackId}?utm_source=generator`);
   assert.equal(iframe.title, 'Spotify: Song & <Test> by Artist');
   assert.doesNotMatch(iframe.getAttribute('allow'), /autoplay/);
 });
@@ -149,6 +161,9 @@ test('unpublished or missing editions never emit editorial fields, including in 
   const missing = '2099-01-05';
   for (const path of ['tracks', 'player']) {
     mockTrack(missing, 404, { data: { ...track, date: missing, title: 'Secret future edition' } });
+    if (path === 'player') {
+      mockPlayback(missing, 404, { error: { code: 'TRACK_NOT_FOUND', message: 'x' } });
+    }
     const response = await request(`/${path}/${missing}`);
     assert.equal(response.status, path === 'tracks' ? 200 : 404);
     assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'none'");
@@ -183,16 +198,20 @@ test('missing player routes do not fall through to Angular', async () => {
 test('HEAD keeps the same dynamic cache policy and omits the response body', async () => {
   for (const path of ['tracks', 'player']) {
     mockTrack(date, 200, { data: track });
+    if (path === 'player') mockPlayback(date, 200, playback());
     const response = await request(`/${path}/${date}`, { method: 'HEAD' });
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+    assert.equal(
+      response.headers.get('cache-control'),
+      path === 'player' ? 'no-store' : 'public, max-age=60',
+    );
     assert.equal(await response.text(), '');
   }
 });
 
 test('social cards always use Daywave art, never the album cover', async () => {
   for (const coverUrl of [
-    track.coverUrl,
+    'https://i.scdn.co/image/album',
     'https://user:password@invalid.example/image',
     undefined,
   ]) {
@@ -217,10 +236,59 @@ test('an upstream redirect does not supply metadata', async () => {
 });
 
 test('an invalid Spotify ID cannot escape the iframe URL', async () => {
-  mockTrack(date, 200, { data: { ...track, spotifyTrackId: 'invalid/id' } });
+  for (const data of [
+    { spotifyTrackId: 'invalid/id', spotifyUrl: 'https://open.spotify.com/track/invalid/id' },
+    {
+      spotifyTrackId: trackId,
+      spotifyUrl: `https://open.spotify.com.example.test/track/${trackId}`,
+    },
+    { spotifyTrackId: trackId, spotifyUrl: `http://open.spotify.com/track/${trackId}` },
+    { spotifyTrackId: trackId, spotifyUrl: `https://open.spotify.com/album/${trackId}` },
+  ]) {
+    mockTrack(date, 200, { data: track });
+    mockPlayback(date, 200, { data });
+    const response = await request(`/player/${date}`);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.doesNotMatch(await response.text(), /<iframe|open\.spotify\.com/);
+  }
+  // An older API that sends an invalid ID inside the edition is refused the same way.
+  mockTrack(date, 200, { data: { ...legacyTrack, spotifyTrackId: 'invalid/id' } });
+  mockPlayback(date, 404, { message: 'Not Found' });
+  assert.equal((await request(`/player/${date}`)).status, 503);
+});
+
+test('the player of an older API reads the ID from the edition, without caching it', async () => {
+  mockTrack(date, 200, { data: legacyTrack });
+  mockPlayback(date, 404, { message: 'Not Found' });
   const response = await request(`/player/${date}`);
-  assert.equal(response.status, 404);
-  assert.doesNotMatch(await response.text(), /<iframe/);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const iframe = new JSDOM(await response.text()).window.document.querySelector('iframe');
+  assert.equal(iframe.src, `https://open.spotify.com/embed/track/${trackId}?utm_source=generator`);
+});
+
+test('a player Spotify cannot resolve now answers with a page of its own', async () => {
+  mockTrack(date, 200, { data: track });
+  mockPlayback(date, 503, { error: { code: 'PLAYBACK_UNAVAILABLE', message: 'Provider detail' } });
+  const response = await request(`/player/${date}`);
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(
+    response.headers.get('content-security-policy').includes("default-src 'none'"),
+    true,
+  );
+  const body = await response.text();
+  assert.doesNotMatch(body, /<iframe|Provider detail|<script/);
+  assert.match(body, new RegExp(`href="${site}/tracks/${date}"`));
+});
+
+test('an edition page gets its Player Card without asking for Spotify data', async () => {
+  mockTrack(date, 200, { data: track });
+  const response = await request(`/en/tracks/${date}`);
+  const { document } = new JSDOM(await response.text()).window;
+  assert.equal(meta(document, 'twitter:card'), 'player');
+  assert.equal(meta(document, 'twitter:player'), `${site}/player/${date}`);
 });
 
 test('an English edition address opens with an English card and English page metadata', async () => {
@@ -298,6 +366,14 @@ test('each language has its own history, home and legal metadata without calling
     ],
     ['/privacy', 'en', 'Privacy policy · Daywave', `${site}/privacy`, 'Daywave shares one song'],
     ['/terminos', 'es-AR', 'Términos de uso · Daywave', `${site}/terminos`, 'Daywave comparte'],
+    [
+      '/datos-de-spotify',
+      'es-AR',
+      'Datos de Spotify · Daywave',
+      `${site}/datos-de-spotify`,
+      'Daywave comparte',
+    ],
+    ['/spotify-data', 'en', 'Spotify data · Daywave', `${site}/spotify-data`, 'Daywave shares one'],
   ];
   for (const [path, lang, title, canonical, description] of cases) {
     const response = await request(path);
@@ -318,6 +394,12 @@ test('each language has its own history, home and legal metadata without calling
     canonical: `${site}/privacy`,
     en: `${site}/privacy`,
     es: `${site}/privacidad`,
+  });
+  const spotify = new JSDOM(await (await request('/spotify-data')).text()).window.document;
+  assert.deepEqual(links(spotify), {
+    canonical: `${site}/spotify-data`,
+    en: `${site}/spotify-data`,
+    es: `${site}/datos-de-spotify`,
   });
 });
 
@@ -390,12 +472,17 @@ test('a special edition address gets its own card with Daywave art and its own p
   assert.equal(meta(spanish, 'og:description'), track.description);
 
   mockExtra(date, 200, { data: extra });
+  upstream.set(
+    `${config.apiBaseUrl}/extras/${date}/${extraId}/spotify`,
+    Response.json(playback('x'.repeat(21) + '2')),
+  );
   const player = await request(`/player/extras/${date}/${extraId}`);
   assert.equal(player.status, 200);
+  assert.equal(player.headers.get('cache-control'), 'no-store');
   const iframe = new JSDOM(await player.text()).window.document.querySelector('iframe');
   assert.equal(
     iframe.src,
-    `https://open.spotify.com/embed/track/${track.spotifyTrackId}?utm_source=generator`,
+    `https://open.spotify.com/embed/track/${'x'.repeat(21)}2?utm_source=generator`,
   );
 });
 

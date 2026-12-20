@@ -30,14 +30,16 @@ export type SpotifyEmbedState = 'loading' | 'ready' | 'error';
     @if (state() === 'error') {
       <p class="player-error" role="alert">
         {{ text.player.error }}
-        <a
-          class="edition-link underline underline-offset-[.2em]"
-          [href]="url()"
-          target="_blank"
-          rel="noopener noreferrer"
-          >{{ text.player.listenOnSpotify
-          }}<span class="sr-only"> {{ text.common.newTab }}</span></a
-        >
+        @if (url()) {
+          <a
+            class="edition-link underline underline-offset-[.2em]"
+            [href]="url()"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ text.player.listenOnSpotify
+            }}<span class="sr-only"> {{ text.common.newTab }}</span></a
+          >
+        }
       </p>
     }
     <p class="player-note">

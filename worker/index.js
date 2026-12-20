@@ -22,6 +22,14 @@ const playerCsp = [
 
 const briefCache = 'public, max-age=60';
 const spotifyId = /^[A-Za-z0-9]{22}$/;
+// Página propia cuando Spotify no responde: sin scripts, sin enmarcado y sin caché.
+const pageCsp = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
 const escapeHtml = (value) =>
   String(value).replace(
     /[&<>"']/g,
@@ -95,17 +103,116 @@ async function findPublic(url, date, id) {
   }
 }
 
+/** The edition's own page, below the language prefix. */
+const editionPath = (date, extraId) =>
+  extraId === undefined ? `/tracks/${date}` : `/extras/${date}/${extraId}`;
+
+/**
+ * A track ID only when it has Spotify's shape and, if a link comes with it, the link is exactly
+ * `https://open.spotify.com/track/<id>`. Anything else is not used for an iframe or a redirect.
+ */
+function playbackTrackId(data, requireUrl = true) {
+  const id = data?.spotifyTrackId;
+  if (typeof id !== 'string' || !spotifyId.test(id)) return null;
+  const link = data.spotifyUrl;
+  if (link === undefined && !requireUrl) return id;
+  if (typeof link !== 'string' || !URL.canParse(link)) return null;
+  const url = new URL(link);
+  return url.protocol === 'https:' &&
+    url.host === 'open.spotify.com' &&
+    !url.username &&
+    !url.password &&
+    url.pathname === `/track/${id}`
+    ? id
+    : null;
+}
+
+async function errorCode(response) {
+  try {
+    const code = (await response.json())?.error?.code;
+    return typeof code === 'string' ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The playback of a visible edition, resolved by the API at this moment (`/tracks/:date/spotify`,
+ * `/extras/:date/:id/spotify`). The request and its answer are never cached: the ID only lives in
+ * this request. `legacy` is an API that does not offer the route yet.
+ */
+async function findPlayback(date, timeZone, extraId) {
+  const url =
+    extraId === undefined
+      ? `${api}/tracks/${date}/spotify?timezone=${encodeURIComponent(timeZone)}`
+      : `${api}/extras/${date}/${encodeURIComponent(extraId)}/spotify`;
+  let response;
+  try {
+    response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      cache: 'no-store',
+      // La API corta su resolución a los 6 s: el Worker espera un poco más para no cortar antes.
+      signal: AbortSignal.timeout(7000),
+    });
+  } catch {
+    return { status: 'failed' };
+  }
+  if (response.status === 200) {
+    const body = await response.json().catch(() => null);
+    const trackId = playbackTrackId(body?.data);
+    return trackId ? { status: 'found', trackId } : { status: 'failed' };
+  }
+  const code = await errorCode(response);
+  if (response.status === 404 && (code === 'TRACK_NOT_FOUND' || code === 'EXTRA_NOT_FOUND')) {
+    return { status: 'missing' };
+  }
+  if (response.status === 503 && code === 'PLAYBACK_UNAVAILABLE') return { status: 'unavailable' };
+  // A route the API does not declare yet (API Gateway's 404 or its own ROUTE_NOT_FOUND).
+  if (response.status === 404) return { status: 'legacy' };
+  return { status: 'failed' };
+}
+
+/** An older API still sends the ID inside the edition: used as it comes, never stored. */
+function legacyPlayback(edition) {
+  if (edition.status !== 'found') return edition;
+  const trackId = playbackTrackId(edition.track, false);
+  return trackId ? { status: 'found', trackId } : { status: 'unavailable' };
+}
+
+/** Playback of the edition through the new route, or through the edition of an older API. */
+async function resolvePlayback(date, timeZone, extraId) {
+  const playback = await findPlayback(date, timeZone, extraId);
+  if (playback.status !== 'legacy') return playback;
+  return legacyPlayback(
+    await (extraId === undefined ? findEdition(date, timeZone) : findExtra(date, extraId)),
+  );
+}
+
+/**
+ * The edition for its page and its Player Card. Only editorial data: the card's player resolves
+ * its track when it is requested, so a page never asks Spotify for anything.
+ */
 async function publishedTrack(date, extraId) {
   // UTC fija la misma visibilidad pública para todos los lectores de tarjetas; una edición
   // extraordinaria no depende de ninguna zona horaria.
   const edition = await (extraId === undefined
     ? findEdition(date, 'UTC')
     : findExtra(date, extraId));
-  return edition.status === 'found' &&
-    typeof edition.track.spotifyTrackId === 'string' &&
-    spotifyId.test(edition.track.spotifyTrackId)
-    ? edition.track
-    : null;
+  return edition.status === 'found' ? edition.track : null;
+}
+
+/** The edition and its playback, for `/player`: both visible with the same UTC rule. */
+async function playerEdition(date, extraId) {
+  const [edition, playback] = await Promise.all([
+    extraId === undefined ? findEdition(date, 'UTC') : findExtra(date, extraId),
+    findPlayback(date, 'UTC', extraId),
+  ]);
+  if (edition.status !== 'found') return { status: edition.status };
+  const resolved = playback.status === 'legacy' ? legacyPlayback(edition) : playback;
+  return resolved.status === 'found'
+    ? { status: 'found', track: edition.track, trackId: resolved.trackId }
+    : { status: 'unavailable' };
 }
 
 // Las tarjetas sociales usan siempre arte propio de Daywave, nunca la portada de Spotify.
@@ -116,9 +223,26 @@ function coverResolver() {
   // Pacific/Kiritimati (UTC+14) es la zona en la que la API publica primero cada fecha: la portada
   // existe desde que la edición puede verse en algún lugar, y nunca antes.
   covers ??= createCoverResolver({
-    // `/covers/:date` solo consulta `/tracks/:date`: nunca resuelve una extraordinaria del día.
-    findEdition: (date, extraId) =>
-      extraId === undefined ? findEdition(date, 'Pacific/Kiritimati') : findExtra(date, extraId),
+    // `/covers/:date` solo consulta la edición diaria: nunca resuelve una extraordinaria del día.
+    // El ID llega resuelto por la API en este momento y el resolvedor no lo guarda.
+    // Visibilidad con el endpoint editorial (no consulta Spotify); la pista se resuelve solo si
+    // la portada no está en caché.
+    findEdition: async (date, extraId) => {
+      const zone = 'Pacific/Kiritimati';
+      const edition = await (extraId === undefined
+        ? findEdition(date, zone)
+        : findExtra(date, extraId));
+      if (edition.status !== 'found') return edition;
+      const legacyId = playbackTrackId(edition.track, false);
+      if (legacyId) return { status: 'found', track: { spotifyTrackId: legacyId } };
+      return {
+        status: 'found',
+        trackId: async () => {
+          const playback = await findPlayback(date, zone, extraId);
+          return playback.status === 'found' ? playback.trackId : null;
+        },
+      };
+    },
     cache: globalThis.caches?.default,
     cacheBase: siteUrl,
     log: (entry) => console.log(JSON.stringify(entry)),
@@ -138,6 +262,7 @@ const copy = {
     extra: 'Edición extraordinaria · Daywave',
     privacy: 'Política de privacidad · Daywave',
     terms: 'Términos de uso · Daywave',
+    spotify: 'Datos de Spotify · Daywave',
     note: (track) => track.description,
     cardAlt: 'Daywave. Una canción compartida cada día.',
   },
@@ -151,6 +276,7 @@ const copy = {
     extra: 'Special edition · Daywave',
     privacy: 'Privacy policy · Daywave',
     terms: 'Terms of use · Daywave',
+    spotify: 'Spotify data · Daywave',
     note: (track) => track.descriptionEn,
     cardAlt: 'Daywave. One song shared every day.',
   },
@@ -161,6 +287,8 @@ const legalPages = {
   privacy: { language: 'en', pair: 'privacidad', kind: 'privacy' },
   terminos: { language: 'es', pair: 'terms', kind: 'terms' },
   terms: { language: 'en', pair: 'terminos', kind: 'terms' },
+  'datos-de-spotify': { language: 'es', pair: 'spotify-data', kind: 'spotify' },
+  'spotify-data': { language: 'en', pair: 'datos-de-spotify', kind: 'spotify' },
 };
 
 /**
@@ -297,9 +425,9 @@ function localizedPage(asset, page, track, method) {
     .transform(response);
 }
 
-function playerPage(track, method) {
+function playerPage(track, trackId, method) {
   const title = escapeHtml(`${track.title} by ${track.artist}`);
-  const src = `https://open.spotify.com/embed/track/${track.spotifyTrackId}?utm_source=generator`;
+  const src = `https://open.spotify.com/embed/track/${trackId}?utm_source=generator`;
   const body = `<!doctype html>
 <html lang="en">
 <head>
@@ -316,8 +444,60 @@ function playerPage(track, method) {
     headers: {
       ...securityHeaders,
       'Content-Security-Policy': playerCsp,
-      'Cache-Control': briefCache,
+      // Carries the track ID: never kept by the CDN or a browser cache.
+      'Cache-Control': 'no-store',
       'Content-Type': 'text/html; charset=utf-8',
+      'X-Robots-Tag': 'noindex, nofollow',
+    },
+  });
+}
+
+/**
+ * Daywave's own answer when Spotify does not resolve the edition right now: no provider detail,
+ * a way back to the edition and another try. Both languages, since the route has none.
+ */
+function unavailablePage(date, extraId, method, path) {
+  const edition = escapeHtml(siteUrl + editionPath(date, extraId));
+  const again = escapeHtml(siteUrl + path);
+  const body = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Spotify no está disponible ahora · Daywave</title>
+  <style>body{margin:0 auto;max-width:36rem;padding:2rem 1.25rem;font:1rem/1.5 system-ui,sans-serif;color:#192a42;background:#f3e8d5}a{color:inherit}</style>
+</head>
+<body>
+  <h1>Spotify no está disponible ahora</h1>
+  <p>La edición sigue en Daywave. <a href="${edition}">Volver a la edición</a> · <a href="${again}">Probar de nuevo</a></p>
+  <div lang="en">
+    <h2>Spotify isn't available right now</h2>
+    <p>The edition is still on Daywave. <a href="${edition}">Back to the edition</a> · <a href="${again}">Try again</a></p>
+  </div>
+</body>
+</html>`;
+  return new Response(method === 'HEAD' ? null : body, {
+    status: 503,
+    headers: {
+      ...securityHeaders,
+      'Content-Security-Policy': pageCsp,
+      'Cache-Control': 'no-store',
+      'Content-Type': 'text/html; charset=utf-8',
+      'Retry-After': '60',
+      'X-Robots-Tag': 'noindex, nofollow',
+    },
+  });
+}
+
+/** `/listen/...`: sends the visitor to the edition on Spotify, resolved at that moment. */
+function listenRedirect(trackId) {
+  return new Response(null, {
+    status: 302,
+    headers: {
+      ...securityHeaders,
+      Location: `https://open.spotify.com/track/${trackId}`,
+      'Cache-Control': 'no-store',
       'X-Robots-Tag': 'noindex, nofollow',
     },
   });
@@ -343,9 +523,23 @@ export default {
       const special = /^\/player\/extras\/([^/]+)\/([^/]+)\/?$/.exec(pathname);
       const date = special?.[1] ?? /^\/player\/([^/]+)\/?$/.exec(pathname)?.[1];
       const id = special?.[2];
-      const valid = isCalendarDate(date) && (id === undefined || isExtraId(id));
-      const track = valid ? await publishedTrack(date, id) : null;
-      return track ? playerPage(track, method) : notFound(method);
+      if (!isCalendarDate(date) || (id !== undefined && !isExtraId(id))) return notFound(method);
+      const player = await playerEdition(date, id);
+      if (player.status === 'found') return playerPage(player.track, player.trackId, method);
+      if (player.status === 'missing') return notFound(method);
+      return unavailablePage(date, id, method, pathname);
+    }
+
+    if (pathname === '/listen' || pathname.startsWith('/listen/')) {
+      const special = /^\/listen\/extras\/([^/]+)\/([^/]+)$/.exec(pathname);
+      const date = special?.[1] ?? /^\/listen\/tracks\/([^/]+)$/.exec(pathname)?.[1];
+      const id = special?.[2];
+      if (!isCalendarDate(date) || (id !== undefined && !isExtraId(id))) return notFound(method);
+      // Same rule as covers: the edition is public somewhere in the world.
+      const playback = await resolvePlayback(date, 'Pacific/Kiritimati', id);
+      if (playback.status === 'found') return listenRedirect(playback.trackId);
+      if (playback.status === 'missing') return notFound(method);
+      return unavailablePage(date, id, method, pathname);
     }
 
     // Lo que no resuelven los assets conserva el fallback de Angular para rutas sin extensión.

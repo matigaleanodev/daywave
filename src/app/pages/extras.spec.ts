@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { environment } from '../../environments/environment';
 import { routes } from '../app.routes';
 import { provideI18n } from '../core/i18n/provide-i18n';
 import type { Extra, Track } from '../core/track';
@@ -197,6 +198,33 @@ describe('Special edition pages', () => {
       '/extras/2027-01-01/ext_aaaaaaaaaaaa',
       '/tracks/2027-01-01',
     ]);
+  });
+
+  it('lists the history without Spotify data and listens to a special edition through the Worker', async () => {
+    const workerRoutes = environment.coverResolver;
+    Object.assign(environment, { coverResolver: true });
+    try {
+      await harness.navigateByUrl('/history');
+      historyRequest().flush({
+        data: [sampleTrack],
+        pagination: { limit: 30, nextCursor: null },
+      });
+      extrasRequest().flush(extrasBody([sampleExtra]));
+      harness.detectChanges();
+      expect(links()).toEqual(['/extras/2027-01-01/ext_test00000001', '/tracks/2027-01-01']);
+      expect(root().querySelector('a[href*="open.spotify.com/track"]')).toBeNull();
+
+      await harness.navigateByUrl('/extras/2027-01-01/ext_test00000001');
+      detailRequest('2027-01-01', 'ext_test00000001').flush({ data: sampleExtra });
+      harness.detectChanges();
+      expect(text()).toContain(sampleExtra.description);
+      expect(root().querySelector('a.listen')?.getAttribute('href')).toBe(
+        '/listen/extras/2027-01-01/ext_test00000001',
+      );
+      http.expectNone((req) => req.url.includes('/spotify'));
+    } finally {
+      Object.assign(environment, { coverResolver: workerRoutes });
+    }
   });
 
   it('opens a special edition from its direct link with both notes per language', async () => {

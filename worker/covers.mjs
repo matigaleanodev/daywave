@@ -1,7 +1,10 @@
 // Portadas bajo demanda (decisión T-4): `/covers/:date` resuelve la portada de una edición pública
-// (y `/covers/extras/:date/:id`, la de una edición extraordinaria) con la Web API de Spotify y responde una redirección a la imagen. Nada se guarda de forma
-// permanente: el token y los bloqueos viven en la memoria de la instancia y la URL de la imagen,
-// como máximo 24 h, en la Cache API de la ubicación.
+// (y `/covers/extras/:date/:id`, la de una edición extraordinaria) con la Web API de Spotify y
+// responde una redirección a la imagen. Nada se guarda de forma permanente: el token y los bloqueos
+// viven en la memoria de la instancia, y la URL de la imagen, como máximo `coverCacheMaxAge` (1 h),
+// en la memoria, en la Cache API de la ubicación y en el navegador. Las claves son la edición,
+// nunca el ID de Spotify, que llega resuelto en el momento por el endpoint de reproducción de la
+// API y se descarta tras la consulta.
 
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const TRACK_URL = 'https://api.spotify.com/v1/tracks/';
@@ -12,11 +15,24 @@ const imageHost = /^(?:i\.scdn\.co|image-cdn-[a-z]{2}\.spotifycdn\.com)$/;
 const preferredWidth = 640;
 
 const minute = 60_000;
+
+/**
+ * Máximo que la URL de una portada resuelta puede quedar en caché, en cualquier lugar (memoria,
+ * Cache API de la ubicación y navegador): 1 h. Developer Terms de Spotify IV.3(2)(a): caché local
+ * temporal de portadas solo en la medida estrictamente necesaria para el rendimiento; IV.3(1)(a):
+ * borrado pronto. Una hora sigue evitando una consulta a Spotify por cada vista de la edición o
+ * del historial; subirlo exige revisar ese respaldo.
+ */
+export const coverCacheMaxAge = 60 * minute;
+
 export const coverLimits = Object.freeze({
-  /** Límite de la caché temporal de Spotify (Developer Terms IV.3.2). */
-  resolvedTtl: 24 * 60 * minute,
-  /** Navegador: una hora, para que una edición retirada no siga mostrando la portada todo el día. */
-  browserMaxAge: 3600,
+  /** Caché temporal de la URL de la imagen: `coverCacheMaxAge`. */
+  resolvedTtl: coverCacheMaxAge,
+  /**
+   * Navegador: el mismo máximo, y nunca más allá del vencimiento de la entrada del Worker. La
+   * redirección es `private`: ninguna caché compartida guarda la URL.
+   */
+  browserMaxAge: coverCacheMaxAge / 1000,
   /** Errores recuperables (5xx, timeouts, respuestas inválidas). */
   retryTtl: 5 * minute,
   /** Pista inexistente o sin imágenes en Spotify. */
@@ -61,7 +77,7 @@ export function coverResponse(outcome, method) {
       headers: {
         ...securityHeaders,
         Location: outcome.url,
-        'Cache-Control': `public, max-age=${outcome.maxAge}`,
+        'Cache-Control': `private, max-age=${outcome.maxAge}`,
         'Referrer-Policy': 'no-referrer',
       },
     });
@@ -126,9 +142,11 @@ const notFound = () => ({ kind: 'not-found' });
 
 /**
  * @param {object} options
- * @param {(date: string, extraId?: string) => Promise<{status: 'found', track: object} | {status: 'missing' | 'failed'}>} options.findEdition
+ * @param {(date: string, extraId?: string) => Promise<{status: 'found', track?: {spotifyTrackId?: string}, trackId?: () => Promise<string | null>} | {status: 'missing' | 'failed'}>} options.findEdition
  *   Edición pública según la API de Daywave: la diaria de la fecha o, con `extraId`, esa edición
- *   extraordinaria. Es la única fuente de visibilidad.
+ *   extraordinaria. Es la única fuente de visibilidad y no consulta Spotify. El ID de pista llega
+ *   en `track.spotifyTrackId` (API vieja) o se pide con `trackId()` solo si la portada no está en
+ *   caché. El ID solo se usa para esta consulta: no entra en ninguna caché ni en los registros.
  * @param {typeof fetch} [options.fetch]
  * @param {Cache} [options.cache] Cache API de la ubicación; sin ella, solo memoria.
  * @param {string} [options.cacheBase] Prefijo de las claves; en producción, el origen del sitio.
@@ -143,7 +161,9 @@ export function createCoverResolver({
   now = Date.now,
   log = () => {},
 }) {
-  const cacheKey = (key) => new Request(`${cacheBase}/__covers-cache/v1/${key}`);
+  // v3: claves por edición con el máximo de 1 h. Las entradas v2 (hasta 24 h) y v1 (por ID de
+  // pista) dejan de leerse y vencen solas.
+  const cacheKey = (key) => new Request(`${cacheBase}/__covers-cache/v3/${key}`);
   const resolved = new Map();
   const failures = new Map();
   const inflight = new Map();
@@ -288,8 +308,8 @@ export function createCoverResolver({
     }
   }
 
-  const failed = (id, outcome, ttl, reason) => {
-    remember(failures, id, { outcome, until: now() + ttl });
+  const failed = (key, outcome, ttl, reason) => {
+    remember(failures, key, { outcome, until: now() + ttl });
     log({ event: 'cover', outcome: outcome.kind, reason });
     return outcome;
   };
@@ -299,7 +319,7 @@ export function createCoverResolver({
     return unavailable(false);
   }
 
-  async function lookup(id, secrets) {
+  async function lookup(key, id, secrets) {
     let response;
     for (let attempt = 0; attempt < 2; attempt++) {
       if (isPaused()) return unavailable();
@@ -311,7 +331,7 @@ export function createCoverResolver({
       if (credential.outcome === 'pause') return pause(credential.reason);
       if (credential.outcome === 'retry') {
         if (attempt > 0) return pause('track-401');
-        return failed(id, unavailable(), coverLimits.retryTtl, credential.reason);
+        return failed(key, unavailable(), coverLimits.retryTtl, credential.reason);
       }
 
       if (!hasBudget()) return overBudget();
@@ -324,14 +344,14 @@ export function createCoverResolver({
       if (attempt > 0 && !isPaused()) return pause('track-401');
     }
     if (response?.status === 401) return unavailable();
-    if (!response) return failed(id, unavailable(), coverLimits.retryTtl, 'track-timeout');
+    if (!response) return failed(key, unavailable(), coverLimits.retryTtl, 'track-timeout');
     if (response.status === 429) return block(response, 'track');
     if (response.status === 403) return pause('track-403');
     if (response.status === 400 || response.status === 404) {
-      return failed(id, notFound(), coverLimits.missingTtl, `track-${response.status}`);
+      return failed(key, notFound(), coverLimits.missingTtl, `track-${response.status}`);
     }
     if (response.status !== 200) {
-      return failed(id, unavailable(), coverLimits.retryTtl, `track-${response.status}`);
+      return failed(key, unavailable(), coverLimits.retryTtl, `track-${response.status}`);
     }
     const body = await response.json().catch(() => null);
     if (
@@ -341,19 +361,19 @@ export function createCoverResolver({
       typeof body.album !== 'object' ||
       !body.album
     ) {
-      return failed(id, unavailable(), coverLimits.retryTtl, 'track-invalid');
+      return failed(key, unavailable(), coverLimits.retryTtl, 'track-invalid');
     }
     const url = pickImage(body.album.images);
     if (!url) {
       const hasImages = Array.isArray(body.album.images) && body.album.images.length > 0;
       return hasImages
-        ? failed(id, unavailable(), coverLimits.retryTtl, 'track-invalid-image')
-        : failed(id, notFound(), coverLimits.missingTtl, 'track-without-image');
+        ? failed(key, unavailable(), coverLimits.retryTtl, 'track-invalid-image')
+        : failed(key, notFound(), coverLimits.missingTtl, 'track-without-image');
     }
     const until = now() + coverLimits.resolvedTtl;
-    remember(resolved, id, { url, until });
-    failures.delete(id);
-    await cachePut(id, url, until);
+    remember(resolved, key, { url, until });
+    failures.delete(key);
+    await cachePut(key, url, until);
     log({ event: 'cover', outcome: 'resolved' });
     return redirect(url, until);
   }
@@ -364,15 +384,15 @@ export function createCoverResolver({
     maxAge: Math.max(1, Math.min(coverLimits.browserMaxAge, Math.floor((until - now()) / 1000))),
   });
 
-  async function cached(id) {
-    const memory = resolved.get(id);
+  async function cached(key) {
+    const memory = resolved.get(key);
     if (memory && memory.until > now()) return redirect(memory.url, memory.until);
-    const entry = await cacheGet(id);
+    const entry = await cacheGet(key);
     const until = Number(entry?.headers.get('X-Until'));
     if (entry && until > now()) {
       const url = await entry.text();
       if (isCoverImage(url)) {
-        remember(resolved, id, { url, until });
+        remember(resolved, key, { url, until });
         return redirect(url, until);
       }
     }
@@ -407,19 +427,27 @@ export function createCoverResolver({
     const edition = await (extraId === undefined ? findEdition(date) : findEdition(date, extraId));
     if (edition.status === 'failed') return unavailable();
     if (edition.status !== 'found') return notFound();
-    const id = edition.track?.spotifyTrackId;
-    if (typeof id !== 'string' || !spotifyId.test(id)) return notFound();
+    const legacyId = edition.track?.spotifyTrackId;
+    if (legacyId !== undefined && !(typeof legacyId === 'string' && spotifyId.test(legacyId))) {
+      return notFound();
+    }
 
-    const hit = await cached(id);
+    // La edición es la clave: el ID de Spotify no se guarda en ninguna caché. Una portada en caché
+    // se sirve sin resolver la pista: cada vista no se convierte en consultas a Spotify.
+    const key = extraId === undefined ? `daily/${date}` : `extra/${date}/${extraId}`;
+    const hit = await cached(key);
     if (hit) return hit;
-    const failure = failures.get(id);
+    const failure = failures.get(key);
     if (failure && failure.until > now()) return failure.outcome;
     if (await blocked()) return unavailable();
 
-    let pending = inflight.get(id);
+    const id = legacyId ?? (typeof edition.trackId === 'function' ? await edition.trackId() : null);
+    if (typeof id !== 'string' || !spotifyId.test(id)) return unavailable(false);
+
+    let pending = inflight.get(key);
     if (!pending) {
-      pending = lookup(id, secrets).finally(() => inflight.delete(id));
-      inflight.set(id, pending);
+      pending = lookup(key, id, secrets).finally(() => inflight.delete(key));
+      inflight.set(key, pending);
     }
     return pending;
   }

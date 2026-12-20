@@ -289,6 +289,7 @@ describe('Bilingual shell', () => {
     expect(legal()).toEqual([
       ['Privacidad', '/privacidad'],
       ['Términos', '/terminos'],
+      ['Datos de Spotify', '/datos-de-spotify'],
     ]);
 
     languageLink('en')?.click();
@@ -296,6 +297,7 @@ describe('Bilingual shell', () => {
     expect(legal()).toEqual([
       ['Privacy Policy', '/privacy'],
       ['Terms', '/terms'],
+      ['Spotify data', '/spotify-data'],
     ]);
     http.expectNone((req) => !req.url.includes('/tracks'));
   });

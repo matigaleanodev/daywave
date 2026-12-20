@@ -7,8 +7,9 @@ import config from '../deploy/production.json' with { type: 'json' };
 // The route as deployed: worker/index.js on Miniflare, with synthetic upstream responses only.
 const site = config.siteUrl;
 const date = '2027-01-05';
-const trackId = '4JlpoTqWdPewEGsnKcZ6ZG';
+const trackId = 'x'.repeat(21) + '1';
 const image = 'https://i.scdn.co/image/ab67616d0000b273synthetic640';
+// An edition as older API versions send it, with the track ID inside.
 const edition = {
   date,
   title: 'Song',
@@ -19,7 +20,14 @@ const edition = {
   spotifyTrackId: trackId,
   spotifyUrl: `https://open.spotify.com/track/${trackId}`,
 };
+const playback = (id = trackId) => ({
+  data: { spotifyTrackId: id, spotifyUrl: `https://open.spotify.com/track/${id}` },
+});
 const editionUrl = (day) => `${config.apiBaseUrl}/tracks/${day}?timezone=Pacific%2FKiritimati`;
+const playbackUrl = (day) =>
+  `${config.apiBaseUrl}/tracks/${day}/spotify?timezone=Pacific%2FKiritimati`;
+const notFound = (code) => Response.json({ error: { code, message: 'x' } }, { status: 404 });
+const daywaveRequests = () => seen.filter((entry) => !entry.includes('spotify.com'));
 const upstream = new Map();
 const seen = [];
 const instances = {};
@@ -100,22 +108,18 @@ test('only a calendar date is accepted, never an identifier or a URL', async () 
 });
 
 test('a date that is not public yet never reaches Spotify', async () => {
-  respond(
-    'GET',
-    editionUrl('2027-03-01'),
-    Response.json({ error: { code: 'TRACK_NOT_FOUND', message: 'x' } }, { status: 404 }),
-  );
+  respond('GET', playbackUrl('2027-03-01'), notFound('TRACK_NOT_FOUND'));
   const response = await instances.on.dispatchFetch(`${site}/covers/2027-03-01`);
   assert.equal(response.status, 404);
-  assert.deepEqual(seen, [`GET ${editionUrl('2027-03-01')}`]);
+  assert.deepEqual(seen, [`GET ${playbackUrl('2027-03-01')}`]);
 });
 
 test('a public edition redirects to its image and is then served from the cache', async () => {
   respond(
     'GET',
-    editionUrl(date),
-    Response.json({ data: edition }),
-    Response.json({ data: edition }),
+    playbackUrl(date),
+    Response.json(playback(), { headers: { 'Cache-Control': 'no-store' } }),
+    Response.json(playback(), { headers: { 'Cache-Control': 'no-store' } }),
   );
   respond(
     'POST',
@@ -139,18 +143,50 @@ test('a public edition redirects to its image and is then served from the cache'
   });
   assert.equal(second.status, 302);
   assert.equal(second.headers.get('location'), image);
-  assert.deepEqual(
-    seen.filter((entry) => !entry.includes('spotify')),
-    [`GET ${editionUrl(date)}`, `GET ${editionUrl(date)}`],
-  );
+  // Visibility and the track ID are asked again every time; only the image URL is cached.
+  assert.deepEqual(daywaveRequests(), [`GET ${playbackUrl(date)}`, `GET ${playbackUrl(date)}`]);
   assert.equal(seen.filter((entry) => entry.includes('api.spotify.com')).length, 1);
 });
 
-test('a failing Daywave API answers with the fallback status', async () => {
-  respond('GET', editionUrl('2027-01-06'), new Response(null, { status: 502 }));
-  const response = await instances.on.dispatchFetch(`${site}/covers/2027-01-06`);
+test('an API without the playback route still resolves the cover from its edition', async () => {
+  respond(
+    'GET',
+    playbackUrl('2027-01-10'),
+    Response.json({ message: 'Not Found' }, { status: 404 }),
+  );
+  respond(
+    'GET',
+    editionUrl('2027-01-10'),
+    Response.json({ data: { ...edition, date: '2027-01-10' } }),
+  );
+  respond(
+    'GET',
+    `https://api.spotify.com/v1/tracks/${trackId}`,
+    Response.json({ id: trackId, album: { images: [{ url: image, width: 640, height: 640 }] } }),
+  );
+  const response = await instances.on.dispatchFetch(`${site}/covers/2027-01-10`, {
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), image);
+  assert.deepEqual(daywaveRequests(), [
+    `GET ${playbackUrl('2027-01-10')}`,
+    `GET ${editionUrl('2027-01-10')}`,
+  ]);
+});
+
+test('a failing Daywave API, or no playback, answers with the fallback status', async () => {
+  respond('GET', playbackUrl('2027-01-06'), new Response(null, { status: 502 }));
+  let response = await instances.on.dispatchFetch(`${site}/covers/2027-01-06`);
   assert.equal(response.status, 503);
-  assert.deepEqual(seen, [`GET ${editionUrl('2027-01-06')}`]);
+  respond(
+    'GET',
+    playbackUrl('2027-01-06'),
+    Response.json({ error: { code: 'PLAYBACK_UNAVAILABLE', message: 'x' } }, { status: 503 }),
+  );
+  response = await instances.on.dispatchFetch(`${site}/covers/2027-01-06`);
+  assert.equal(response.status, 503);
+  assert.deepEqual(seen, [`GET ${playbackUrl('2027-01-06')}`, `GET ${playbackUrl('2027-01-06')}`]);
 });
 
 test('other methods are rejected', async () => {
@@ -160,29 +196,19 @@ test('other methods are rejected', async () => {
 });
 
 const extraId = 'ext_concert00000';
-const extraUrl = (day, id = extraId) => `${config.apiBaseUrl}/extras/${day}/${id}`;
-const extra = {
-  ...edition,
-  id: extraId,
-  publishAt: `${date}T18:00:00.000Z`,
-  descriptionEn: 'Note.',
-};
+const extraPlaybackUrl = (day, id = extraId) => `${config.apiBaseUrl}/extras/${day}/${id}/spotify`;
 
 test('the daily route never resolves a special edition that shares its date', async () => {
-  respond(
-    'GET',
-    editionUrl('2027-01-07'),
-    Response.json({ error: { code: 'TRACK_NOT_FOUND', message: 'x' } }, { status: 404 }),
-  );
+  respond('GET', playbackUrl('2027-01-07'), notFound('TRACK_NOT_FOUND'));
   const response = await instances.on.dispatchFetch(`${site}/covers/2027-01-07`);
   assert.equal(response.status, 404);
-  assert.deepEqual(seen, [`GET ${editionUrl('2027-01-07')}`]);
+  assert.deepEqual(seen, [`GET ${playbackUrl('2027-01-07')}`]);
 });
 
 test('a special edition redirects to its image after the API confirms it', async () => {
   // The token stays in this instance's memory from an earlier test; the track is a new one.
-  const special = '7ouMYWpwJ422jRcDASZB7P';
-  respond('GET', extraUrl(date), Response.json({ data: { ...extra, spotifyTrackId: special } }));
+  const special = 'x'.repeat(21) + '2';
+  respond('GET', extraPlaybackUrl(date), Response.json(playback(special)));
   respond(
     'GET',
     `https://api.spotify.com/v1/tracks/${special}`,
@@ -193,30 +219,31 @@ test('a special edition redirects to its image after the API confirms it', async
   });
   assert.equal(response.status, 302);
   assert.equal(response.headers.get('location'), image);
-  assert.equal(seen[0], `GET ${extraUrl(date)}`);
+  assert.equal(seen[0], `GET ${extraPlaybackUrl(date)}`);
   assert.ok(!seen.some((entry) => entry.includes(`${config.apiBaseUrl}/tracks/`)));
 });
 
-test('a special edition that is not public, or answers for another one, never reaches Spotify', async () => {
-  respond(
-    'GET',
-    extraUrl('2027-01-08'),
-    Response.json({ error: { code: 'EXTRA_NOT_FOUND', message: 'x' } }, { status: 404 }),
-  );
+test('a special edition that is not public, or an invalid playback, never reaches Spotify', async () => {
+  respond('GET', extraPlaybackUrl('2027-01-08'), notFound('EXTRA_NOT_FOUND'));
   assert.equal(
     (await instances.on.dispatchFetch(`${site}/covers/extras/2027-01-08/${extraId}`)).status,
     404,
   );
   respond(
     'GET',
-    extraUrl('2027-01-09'),
-    Response.json({ data: { ...extra, date: '2027-01-09', id: 'ext_other0000000' } }),
+    extraPlaybackUrl('2027-01-09'),
+    Response.json({
+      data: { spotifyTrackId: trackId, spotifyUrl: 'https://open.spotify.com/track/other' },
+    }),
   );
   assert.equal(
     (await instances.on.dispatchFetch(`${site}/covers/extras/2027-01-09/${extraId}`)).status,
     503,
   );
-  assert.deepEqual(seen, [`GET ${extraUrl('2027-01-08')}`, `GET ${extraUrl('2027-01-09')}`]);
+  assert.deepEqual(seen, [
+    `GET ${extraPlaybackUrl('2027-01-08')}`,
+    `GET ${extraPlaybackUrl('2027-01-09')}`,
+  ]);
 });
 
 test('a special edition route accepts only a date and a valid identifier', async () => {

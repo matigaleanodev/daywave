@@ -107,6 +107,8 @@ describe('I18n', () => {
     ['/privacidad', 'en', '/privacy'],
     ['/privacy', 'en', '/privacy'],
     ['/terms', 'es', '/terminos'],
+    ['/datos-de-spotify', 'en', '/spotify-data'],
+    ['/spotify-data', 'es', '/datos-de-spotify'],
     ['/no-existe', 'en', '/en/no-existe'],
     ['/constructor', 'es', '/es/constructor'],
     ['/toString', 'en', '/en/toString'],
@@ -130,6 +132,10 @@ describe('I18n', () => {
     expect(alternatePaths(router.parseUrl('/privacy'))).toEqual({
       en: '/privacy',
       es: '/privacidad',
+    });
+    expect(alternatePaths(router.parseUrl('/datos-de-spotify'))).toEqual({
+      es: '/datos-de-spotify',
+      en: '/spotify-data',
     });
   });
 

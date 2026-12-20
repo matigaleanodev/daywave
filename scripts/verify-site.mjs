@@ -85,6 +85,8 @@ const routes = [
   '/ruta-inexistente',
   '/en',
   '/es/history',
+  '/datos-de-spotify',
+  '/spotify-data',
 ];
 for (const path of routes) {
   // Navegador y lector de enlaces sin cabeceras Sec-Fetch: los dos reciben index.html completo.
@@ -171,6 +173,12 @@ for (const path of [
   if (response && response.headers['x-robots-tag'] !== 'noindex') {
     failures.push(`${path}: sin X-Robots-Tag noindex`);
   }
+}
+
+// /listen solo acepta una fecha, o una fecha y un identificador bajo /listen/extras: cualquier otra
+// ruta es 404 sin caché y sin consultar a la API.
+for (const path of ['/listen', '/listen/nada', '/listen/tracks/2027-02-30', '/listen/extras/x/y']) {
+  await check(path, { status: 404, type: 'text/plain', cache: 'no-store' });
 }
 
 // Contra el sitio publicado, la API tiene que aceptar su origen por CORS.

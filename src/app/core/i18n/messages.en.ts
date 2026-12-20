@@ -9,6 +9,7 @@ export const en: Messages = {
     extra: 'Special edition · Daywave',
     privacy: 'Privacy policy · Daywave',
     terms: 'Terms of use · Daywave',
+    spotify: 'Spotify data · Daywave',
     notFound: 'Page not found · Daywave',
   },
   meta: {
@@ -30,6 +31,7 @@ export const en: Messages = {
     social: 'Daywave on social media',
     privacyLink: 'Privacy Policy',
     termsLink: 'Terms',
+    spotifyLink: 'Spotify data',
     socialLink: (platform: string) => `Daywave on ${platform}`,
   },
   common: {
@@ -90,6 +92,7 @@ export const en: Messages = {
     ready: 'Spotify player ready.',
     loading: 'Loading the player…',
     error: "We couldn't load the player.",
+    unavailable: "The player isn't available right now. The rest of the edition is still here.",
     listenOnSpotify: 'Listen on Spotify',
     cookies: 'Spotify may use cookies in this player.',
     privacy: 'Privacy',

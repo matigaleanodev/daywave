@@ -1,16 +1,23 @@
 import type { ErrorResponse, Extra, Track } from '../core/track';
 
+/** A daily edition as the current API sends it: editorial data only, no Spotify fields. */
 export const sampleTrack = {
   date: '2027-01-01',
   title: 'Test track',
   artist: 'Test artist',
   album: 'Test album',
   releaseYear: 1999,
-  spotifyTrackId: '1234567890123456789012',
-  spotifyUrl: 'https://open.spotify.com/track/1234567890123456789012',
   selectionCriterion: 'test',
   createdAt: '2027-01-01T00:00:00.000Z',
 } as const satisfies Track;
+
+/** Synthetic Spotify fields that older API versions still send. */
+export const legacySpotify = {
+  spotifyTrackId: '1234567890123456789012',
+  spotifyUrl: 'https://open.spotify.com/track/1234567890123456789012',
+} as const;
+
+export const legacySampleTrack = { ...sampleTrack, ...legacySpotify } as const satisfies Track;
 
 export const sampleTrackWithEditorial = {
   ...sampleTrack,
@@ -26,10 +33,14 @@ export const sampleExtra = {
   artist: 'Test special artist',
   album: 'Test special album',
   releaseYear: 1971,
-  spotifyTrackId: '2234567890123456789012',
-  spotifyUrl: 'https://open.spotify.com/track/2234567890123456789012',
   description: 'Nota de prueba en español.',
   descriptionEn: 'Test note in English.',
+} as const satisfies Extra;
+
+export const legacySampleExtra = {
+  ...sampleExtra,
+  spotifyTrackId: '2234567890123456789012',
+  spotifyUrl: 'https://open.spotify.com/track/2234567890123456789012',
 } as const satisfies Extra;
 
 export function apiError(code: ErrorResponse['error']['code']): ErrorResponse {

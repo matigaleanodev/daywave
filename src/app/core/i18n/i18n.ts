@@ -25,6 +25,8 @@ const legalPages: Readonly<Record<string, { readonly language: Language; readonl
     privacy: { language: 'en', pair: 'privacidad' },
     terminos: { language: 'es', pair: 'terms' },
     terms: { language: 'en', pair: 'terminos' },
+    'datos-de-spotify': { language: 'es', pair: 'spotify-data' },
+    'spotify-data': { language: 'en', pair: 'datos-de-spotify' },
   };
 
 /** The legal page an address with exactly these segments opens, if any. */

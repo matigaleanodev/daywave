@@ -7,8 +7,8 @@ const clientId = 'synthetic-client-id';
 const clientSecret = 'synthetic-client-secret-value';
 const env = { SPOTIFY_CLIENT_ID: clientId, SPOTIFY_CLIENT_SECRET: clientSecret };
 const date = '2027-01-05';
-const trackId = '4JlpoTqWdPewEGsnKcZ6ZG';
-const otherId = '7ouMYWpwJ422jRcDASZB7P';
+const trackId = 'x'.repeat(21) + '1';
+const otherId = 'x'.repeat(21) + '2';
 const image640 = 'https://i.scdn.co/image/ab67616d0000b273synthetic640';
 const tokenUrl = 'https://accounts.spotify.com/api/token';
 const trackUrl = (id) => `https://api.spotify.com/v1/tracks/${id}`;
@@ -119,7 +119,7 @@ test('missing, future or unpublished editions never reach Spotify', async () => 
 });
 
 test('an edition without a usable Spotify reference is not resolved', async () => {
-  for (const id of [undefined, '', 'invalid/id', '4JlpoTqWdPewEGsnKcZ6Z', `${trackId}?market=AR`]) {
+  for (const id of [undefined, '', 'invalid/id', trackId.slice(0, 21), `${trackId}?market=AR`]) {
     editions.set(date, { status: 'found', track: { date, spotifyTrackId: id } });
     assert.deepEqual(await resolver().resolve(date, env), { kind: 'not-found' });
   }
@@ -160,7 +160,7 @@ test('reuses the access token until shortly before it expires', async () => {
   await covers.resolve('2027-01-06', env);
   assert.equal(spotifyCalls().filter(({ url }) => url === tokenUrl).length, 1);
 
-  const thirdId = '1lDWb6b6ieDQ2xT7ewTC3G';
+  const thirdId = 'x'.repeat(21) + '3';
   editions.set('2027-01-07', {
     status: 'found',
     track: { date: '2027-01-07', spotifyTrackId: thirdId },
@@ -305,18 +305,25 @@ test('the browser never keeps a URL beyond 24 hours after it was resolved', asyn
   assert.equal(spotifyCalls().filter(({ url }) => url === trackUrl(trackId)).length, 2);
 });
 
-test('a changed musical reference resolves the new track, not the cached one', async () => {
+test('caches the cover by edition and never keeps the Spotify track ID', async () => {
   const covers = resolver();
   respond(tokenUrl, Response.json(tokenBody()));
   respond(trackUrl(trackId), Response.json(spotifyTrack()));
   await covers.resolve(date, env);
-  editions.set(date, published(otherId));
-  const otherImage = 'https://i.scdn.co/image/ab67616d0000b273other';
-  respond(
-    trackUrl(otherId),
-    Response.json(spotifyTrack(otherId, [{ url: otherImage, width: 640 }])),
+  const stored = await Promise.all(
+    [...cache.entries].map(async ([key, response]) => key + ' ' + (await response.clone().text())),
   );
-  assert.equal((await covers.resolve(date, env)).url, otherImage);
+  assert.deepEqual(
+    [...cache.entries.keys()],
+    [`https://daywave-covers.invalid/__covers-cache/v2/daily/${date}`],
+  );
+  assert.ok(stored.every((entry) => !entry.includes(trackId)));
+  assert.ok(logs.every((entry) => !entry.includes(trackId)));
+
+  // Until it expires, the edition keeps its cached cover even if its reference changes.
+  editions.set(date, published(otherId));
+  assert.equal((await covers.resolve(date, env)).url, image640);
+  assert.ok(!spotifyCalls().some(({ url }) => url === trackUrl(otherId)));
 });
 
 test('recoverable errors are cached briefly per track', async () => {
@@ -453,7 +460,7 @@ test('a 429 while renewing the token after a 401 blocks for the full Retry-After
   const before = spotifyCalls().length;
   assert.equal((await covers.resolve(date, env)).kind, 'unavailable');
   assert.equal(spotifyCalls().length, before);
-  assert.ok(await cache.match('https://daywave-covers.invalid/__covers-cache/v1/blocked'));
+  assert.ok(await cache.match('https://daywave-covers.invalid/__covers-cache/v2/blocked'));
 });
 
 test('no lookup already under way calls Spotify after another one hits a 429', async () => {

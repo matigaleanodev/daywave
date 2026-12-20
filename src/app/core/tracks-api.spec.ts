@@ -163,9 +163,9 @@ describe('API boundary', () => {
   it('rejects unsafe or unrelated outgoing URLs', () => {
     for (const spotifyUrl of [
       'javascript:alert(1)',
-      'https://open.spotify.com.evil.test/track/1234567890123456789012',
+      'https://open.spotify.com.evil.test/track/SyntheticTrackId000001',
       'https://example.com',
-      'https://open.spotify.com/album/1234567890123456789012',
+      'https://open.spotify.com/album/SyntheticTrackId000001',
     ]) {
       expect(() => parseTrackResponse({ data: { ...legacySampleTrack, spotifyUrl } })).toThrow();
     }

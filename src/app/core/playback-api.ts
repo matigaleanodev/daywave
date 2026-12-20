@@ -72,6 +72,8 @@ export class PlaybackApi {
    * Resolves the edition's playback on demand, with the same visibility rules as the edition.
    * An older API that still sends it with the edition needs no request. Errors, including
    * `503 PLAYBACK_UNAVAILABLE`, reach the caller, which keeps the editorial content in view.
+   * `cache: 'no-store'` reaches `fetch` because `provideHttpClient()` uses `FetchBackend` by
+   * default in Angular 22 (an XHR backend would ignore it); the API also sends `no-store`.
    */
   resolve(edition: Edition): Observable<Playback> {
     const legacy = legacyPlayback(edition);

@@ -345,21 +345,45 @@ test('serves a resolved cover from the cache, still checking visibility first', 
   assert.deepEqual(await resolver().resolve(date, env), { kind: 'not-found' });
 });
 
-test('the browser never keeps a URL beyond 24 hours after it was resolved', async () => {
+test('the cover URL is kept at most one hour after it was resolved, in the browser too', async () => {
+  // Terms IV.3(2)(a): solo la caché temporal estrictamente necesaria para el rendimiento.
+  assert.equal(coverLimits.resolvedTtl, 60 * 60_000);
+  assert.equal(coverLimits.browserMaxAge * 1000, coverLimits.resolvedTtl);
   const covers = resolver();
   respond(tokenUrl, Response.json(tokenBody()));
   respond(trackUrl(trackId), Response.json(spotifyTrack()));
-  await covers.resolve(date, env);
-  clock += 23.5 * 3_600_000;
+  assert.equal((await covers.resolve(date, env)).maxAge, 3600);
+  const [stored] = [...cache.entries.values()];
+  assert.equal(stored.headers.get('cache-control'), 'max-age=3600');
+
+  clock += 30 * 60_000;
   const outcome = await covers.resolve(date, env);
   assert.equal(outcome.kind, 'redirect');
+  // The browser keeps the redirect only until the Worker's own entry expires.
   assert.equal(outcome.maxAge, 1800);
+  assert.equal(spotifyCalls().filter(({ url }) => url === trackUrl(trackId)).length, 1);
 
-  clock += 31 * 60_000;
+  clock += 30 * 60_000;
   respond(tokenUrl, Response.json(tokenBody('synthetic-access-token-2')));
   respond(trackUrl(trackId), Response.json(spotifyTrack()));
   assert.equal((await covers.resolve(date, env)).maxAge, 3600);
   assert.equal(spotifyCalls().filter(({ url }) => url === trackUrl(trackId)).length, 2);
+});
+
+test('entries written with the former 24-hour limit are never read again', async () => {
+  await cache.put(
+    `https://daywave-covers.invalid/__covers-cache/v2/daily/${date}`,
+    new Response('https://i.scdn.co/image/synthetic-old', {
+      headers: { 'Cache-Control': 'max-age=86400', 'X-Until': String(clock + 86_400_000) },
+    }),
+  );
+  respond(tokenUrl, Response.json(tokenBody()));
+  respond(trackUrl(trackId), Response.json(spotifyTrack()));
+  assert.deepEqual(await resolver().resolve(date, env), {
+    kind: 'redirect',
+    url: image640,
+    maxAge: 3600,
+  });
 });
 
 test('caches the cover by edition and never keeps the Spotify track ID', async () => {
@@ -372,7 +396,7 @@ test('caches the cover by edition and never keeps the Spotify track ID', async (
   );
   assert.deepEqual(
     [...cache.entries.keys()],
-    [`https://daywave-covers.invalid/__covers-cache/v2/daily/${date}`],
+    [`https://daywave-covers.invalid/__covers-cache/v3/daily/${date}`],
   );
   assert.ok(stored.every((entry) => !entry.includes(trackId)));
   assert.ok(logs.every((entry) => !entry.includes(trackId)));
@@ -517,7 +541,7 @@ test('a 429 while renewing the token after a 401 blocks for the full Retry-After
   const before = spotifyCalls().length;
   assert.equal((await covers.resolve(date, env)).kind, 'unavailable');
   assert.equal(spotifyCalls().length, before);
-  assert.ok(await cache.match('https://daywave-covers.invalid/__covers-cache/v2/blocked'));
+  assert.ok(await cache.match('https://daywave-covers.invalid/__covers-cache/v3/blocked'));
 });
 
 test('no lookup already under way calls Spotify after another one hits a 429', async () => {
@@ -600,7 +624,8 @@ test('responses expose no internal detail and redirect only to the image', async
   const redirect = coverResponse({ kind: 'redirect', url: image640, maxAge: 1200 }, 'GET');
   assert.equal(redirect.status, 302);
   assert.equal(redirect.headers.get('location'), image640);
-  assert.equal(redirect.headers.get('cache-control'), 'public, max-age=1200');
+  // Only the visitor's browser may keep the image URL: never a shared cache.
+  assert.equal(redirect.headers.get('cache-control'), 'private, max-age=1200');
   assert.equal(redirect.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(redirect.headers.get('x-content-type-options'), 'nosniff');
 

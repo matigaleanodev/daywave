@@ -12,7 +12,7 @@ Daywave keeps no Spotify data (see [Spotify data](#spotify-data)). An edition's 
 
 ## Spotify data
 
-`/datos-de-spotify` and `/spotify-data` (`src/app/pages/spotify-page.ts`, linked from the colophon next to the legal pages and with the same styles) explain in plain language that Daywave stores no Spotify data, resolves it when an edition, the link or the player is opened, keeps it at most 60 minutes in the API's memory and covers up to 24 hours in the delivery network, and that notes and editorial data are Daywave's own. Update it, with its date, whenever that behavior changes. It must not claim that Spotify certified or approved Daywave.
+`/datos-de-spotify` and `/spotify-data` (`src/app/pages/spotify-page.ts`, linked from the colophon next to the legal pages and with the same styles) explain in plain language what Daywave does with Spotify data, matching the code: it stores none of it, only its own identification and availability verdicts and the references of its own yearly playlists; it resolves the track when a cover is shown (edition or history), when «Escuchar en Spotify» or the player is opened, and in the server's pre-publication checks and playlist sync; the API keeps a resolution in memory up to 10 minutes (2 minutes when negative); the Worker keeps a cover URL up to 1 hour and browsers keep the `private` redirect no longer (the image itself is loaded from Spotify); `/listen` and `/player` are `no-store`; social link previews use Daywave's own art; notes and editorial data are Daywave's own. Update it, with its date, whenever that behavior changes. It must not claim that Spotify certified or approved Daywave.
 
 ## Spotify archive
 

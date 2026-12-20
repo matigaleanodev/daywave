@@ -140,7 +140,8 @@ test('a public edition redirects to its image and is then served from the cache'
   const first = await instances.on.dispatchFetch(`${site}/covers/${date}`, { redirect: 'manual' });
   assert.equal(first.status, 302);
   assert.equal(first.headers.get('location'), image);
-  assert.equal(first.headers.get('cache-control'), 'public, max-age=3600');
+  // At most the Worker's own hour (a second may pass while it stores the entry), never shared.
+  assert.match(first.headers.get('cache-control'), /^private, max-age=(?:3599|3600)$/);
   assert.equal(first.headers.get('referrer-policy'), 'no-referrer');
   assert.deepEqual(daywaveRequests(), [`GET ${editionUrl(date)}`, `GET ${playbackUrl(date)}`]);
 

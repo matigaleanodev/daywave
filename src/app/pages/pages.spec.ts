@@ -934,8 +934,11 @@ describe('Public pages', () => {
     expect(text()).toContain('Última actualización: 20 de diciembre de 2026');
     for (const copy of [
       'Daywave no guarda datos de Spotify',
-      'hasta 60 minutos',
-      'hasta 24 horas',
+      'hasta 10 minutos',
+      'hasta 2 minutos',
+      'hasta 1 hora',
+      'sus propias playlists anuales',
+      'en su página o en el historial',
       'embed oficial de Spotify',
       'MusicBrainz, ListenBrainz y Wikidata',
       'La edición se ve igual',
@@ -943,6 +946,7 @@ describe('Public pages', () => {
       expect(text()).toContain(copy);
     }
     expect(text()).not.toMatch(/certific|aprobad|validad/i);
+    expect(text()).not.toMatch(/60 minutos|24 horas/);
     expect(page().querySelector('a[href="/spotify-data"]')?.getAttribute('hreflang')).toBe('en');
     expect(page().querySelector('a[href="/privacidad"]')).not.toBeNull();
     expect(document.title).toBe('Datos de Spotify · Daywave');
@@ -954,8 +958,11 @@ describe('Public pages', () => {
     expect(text()).toContain('Last updated: December 20, 2026');
     for (const copy of [
       "Daywave doesn't store Spotify data",
-      'up to 60 minutes',
-      'up to 24 hours',
+      'up to 10 minutes',
+      'up to 2 minutes',
+      'up to 1 hour',
+      'its own yearly playlists',
+      'on its page or in the history',
       "Spotify's official embed",
       'MusicBrainz, ListenBrainz and Wikidata',
       'The edition looks the same',
@@ -963,6 +970,7 @@ describe('Public pages', () => {
       expect(text()).toContain(copy);
     }
     expect(text()).not.toMatch(/certif|approved|validated/i);
+    expect(text()).not.toMatch(/60 minutes|24 hours/);
     expect(page().querySelector('a[href="/datos-de-spotify"]')).not.toBeNull();
     expect(page().querySelector('a[href="/privacy"]')).not.toBeNull();
     expect(document.title).toBe('Spotify data · Daywave');

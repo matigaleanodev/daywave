@@ -2,6 +2,11 @@
 
 [Español](CHANGELOG.es.md)
 
+## 1.6.0
+
+- Resolves playback and cover art for visible editions through the Daywave API, on demand.
+- Adds a public Spotify data policy in English and Spanish and uses Daywave artwork for social previews.
+
 ## 1.5.1
 
 - Header, footer and archive logos now show the final navy and amber mark: the mark and icons are versioned so browsers drop the previous identity from cache.

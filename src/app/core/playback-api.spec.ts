@@ -1,7 +1,8 @@
-import { provideHttpClient } from '@angular/common/http';
+import { FetchBackend, HttpBackend, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment';
+import { appConfig } from '../app.config';
 import {
   apiError,
   legacySampleExtra,
@@ -121,6 +122,31 @@ describe('PlaybackApi', () => {
     expect(setItem).not.toHaveBeenCalled();
     expect(open ?? vi.fn()).not.toHaveBeenCalled();
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(id);
+  });
+});
+
+// The browser cache is skipped only if the request goes through `fetch`: Angular 22's
+// `provideHttpClient()` uses `FetchBackend` by default, and an XHR backend would ignore `cache`.
+describe('PlaybackApi through the app HTTP backend', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('the app uses the fetch backend, so `fetch` is called with `cache: no-store`', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: playback }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    TestBed.configureTestingModule({
+      providers: appConfig.providers,
+    });
+    expect(TestBed.inject(HttpBackend)).toBeInstanceOf(FetchBackend);
+    const result = await new Promise((resolve, reject) =>
+      TestBed.inject(PlaybackApi).resolve(sampleTrack).subscribe({ next: resolve, error: reject }),
+    );
+    expect(result).toEqual(playback);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]?.[1]).toEqual(expect.objectContaining({ cache: 'no-store' }));
   });
 });
 

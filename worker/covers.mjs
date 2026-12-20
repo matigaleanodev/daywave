@@ -1,9 +1,10 @@
 // Portadas bajo demanda (decisión T-4): `/covers/:date` resuelve la portada de una edición pública
 // (y `/covers/extras/:date/:id`, la de una edición extraordinaria) con la Web API de Spotify y
 // responde una redirección a la imagen. Nada se guarda de forma permanente: el token y los bloqueos
-// viven en la memoria de la instancia y la URL de la imagen, como máximo `coverCacheMaxAge`, en la
-// Cache API de la ubicación. Las claves son la edición, nunca el ID de Spotify, que llega resuelto
-// en el momento por el endpoint de reproducción de la API y se descarta tras la consulta.
+// viven en la memoria de la instancia, y la URL de la imagen, como máximo `coverCacheMaxAge` (1 h),
+// en la memoria, en la Cache API de la ubicación y en el navegador. Las claves son la edición,
+// nunca el ID de Spotify, que llega resuelto en el momento por el endpoint de reproducción de la
+// API y se descarta tras la consulta.
 
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const TRACK_URL = 'https://api.spotify.com/v1/tracks/';
@@ -16,17 +17,22 @@ const preferredWidth = 640;
 const minute = 60_000;
 
 /**
- * Máximo que la URL de una portada resuelta puede quedar en la caché temporal (memoria y Cache API
- * de la ubicación): 24 h, decisión T-4 sobre la caché temporal de portadas de los Developer Terms
- * de Spotify (IV.3.2.a). Bajarlo acorta la caché; subirlo exige revisar esa decisión.
+ * Máximo que la URL de una portada resuelta puede quedar en caché, en cualquier lugar (memoria,
+ * Cache API de la ubicación y navegador): 1 h. Developer Terms de Spotify IV.3(2)(a): caché local
+ * temporal de portadas solo en la medida estrictamente necesaria para el rendimiento; IV.3(1)(a):
+ * borrado pronto. Una hora sigue evitando una consulta a Spotify por cada vista de la edición o
+ * del historial; subirlo exige revisar ese respaldo.
  */
-export const coverCacheMaxAge = 24 * 60 * minute;
+export const coverCacheMaxAge = 60 * minute;
 
 export const coverLimits = Object.freeze({
   /** Caché temporal de la URL de la imagen: `coverCacheMaxAge`. */
   resolvedTtl: coverCacheMaxAge,
-  /** Navegador: una hora, para que una edición retirada no siga mostrando la portada todo el día. */
-  browserMaxAge: 3600,
+  /**
+   * Navegador: el mismo máximo, y nunca más allá del vencimiento de la entrada del Worker. La
+   * redirección es `private`: ninguna caché compartida guarda la URL.
+   */
+  browserMaxAge: coverCacheMaxAge / 1000,
   /** Errores recuperables (5xx, timeouts, respuestas inválidas). */
   retryTtl: 5 * minute,
   /** Pista inexistente o sin imágenes en Spotify. */
@@ -71,7 +77,7 @@ export function coverResponse(outcome, method) {
       headers: {
         ...securityHeaders,
         Location: outcome.url,
-        'Cache-Control': `public, max-age=${outcome.maxAge}`,
+        'Cache-Control': `private, max-age=${outcome.maxAge}`,
         'Referrer-Policy': 'no-referrer',
       },
     });
@@ -155,8 +161,9 @@ export function createCoverResolver({
   now = Date.now,
   log = () => {},
 }) {
-  // v2: claves por edición. Las entradas v1 (por ID de pista) dejan de leerse y vencen solas.
-  const cacheKey = (key) => new Request(`${cacheBase}/__covers-cache/v2/${key}`);
+  // v3: claves por edición con el máximo de 1 h. Las entradas v2 (hasta 24 h) y v1 (por ID de
+  // pista) dejan de leerse y vencen solas.
+  const cacheKey = (key) => new Request(`${cacheBase}/__covers-cache/v3/${key}`);
   const resolved = new Map();
   const failures = new Map();
   const inflight = new Map();

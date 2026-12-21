@@ -5,6 +5,3 @@ coverage/
 .tmp/
 package-lock.json
 .wrangler/
-
-# Visores interactivos de Archify generados en daywave-platform.
-public/architecture/

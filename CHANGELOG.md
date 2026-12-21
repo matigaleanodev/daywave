@@ -2,6 +2,10 @@
 
 [Español](CHANGELOG.es.md)
 
+## 1.6.2
+
+- Removes the architecture diagram pages: the interactive diagrams now live on the portfolio.
+
 ## 1.6.1
 
 - Publishes the interactive architecture diagram at `/architecture/en` and `/architecture/es`.

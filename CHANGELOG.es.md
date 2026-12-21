@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 1.6.2
+
+- Quita las páginas del diagrama de arquitectura: los diagramas interactivos se alojan en el portfolio.
+
 ## 1.6.1
 
 - Publica el diagrama interactivo de arquitectura en `/architecture/es` y `/architecture/en`.

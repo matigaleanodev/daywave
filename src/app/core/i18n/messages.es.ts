@@ -7,6 +7,7 @@ export const es = {
     extra: 'Edición extraordinaria · Daywave',
     privacy: 'Política de privacidad · Daywave',
     terms: 'Términos de uso · Daywave',
+    spotify: 'Datos de Spotify · Daywave',
     notFound: 'Página no encontrada · Daywave',
   },
   meta: {
@@ -30,6 +31,7 @@ export const es = {
     social: 'Daywave en redes',
     privacyLink: 'Privacidad',
     termsLink: 'Términos',
+    spotifyLink: 'Datos de Spotify',
     socialLink: (platform: string) => `Daywave en ${platform}`,
   },
   common: {
@@ -92,6 +94,7 @@ export const es = {
     ready: 'Reproductor de Spotify listo.',
     loading: 'Cargando el reproductor…',
     error: 'No pudimos cargar el reproductor.',
+    unavailable: 'El reproductor no está disponible ahora. El resto de la edición sigue acá.',
     listenOnSpotify: 'Escuchala en Spotify',
     cookies: 'Spotify puede usar cookies en este reproductor.',
     privacy: 'Privacidad',

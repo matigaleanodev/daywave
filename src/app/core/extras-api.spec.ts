@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment';
-import { apiError, sampleExtra, sampleTrack } from '../testing/sample-track';
+import { apiError, legacySampleExtra, sampleExtra, sampleTrack } from '../testing/sample-track';
 import { extraPath, isExtra, isExtraId, parseExtraListResponse, parseExtraResponse } from './track';
 import { TracksApi } from './tracks-api';
 
@@ -133,6 +133,14 @@ describe('special edition boundary', () => {
     for (const id of ['ext_01J.a-b', 'abc', 'ext_short', 'ext_0123456789abc', 'EXT_0123456789ab']) {
       expect(isExtraId(id)).toBe(false);
     }
+  });
+
+  it('accepts a special edition with or without the Spotify fields of an older API', () => {
+    expect(parseExtraResponse({ data: legacySampleExtra })).toEqual({ data: legacySampleExtra });
+    expect(isExtra(legacySampleExtra)).toBe(true);
+    expect(() =>
+      parseExtraResponse({ data: { ...legacySampleExtra, spotifyTrackId: '' } }),
+    ).toThrow();
   });
 
   it.each([

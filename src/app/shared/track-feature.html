@@ -37,31 +37,34 @@
       <div
         class="edition-actions enter-rise flex flex-wrap items-center gap-x-4 gap-y-3 [--enter-delay:260ms]"
       >
-        <a
-          class="listen spotify-out edition-action"
-          [href]="song.spotifyUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {{ text.edition.listen }}
-          <svg
-            class="size-[1.125rem] shrink-0"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+        @let href = listenHref();
+        @if (href) {
+          <a
+            class="listen spotify-out edition-action"
+            [href]="href"
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            <path d="M13 5h6v6m0-6-9 9M19 13v6H5V5h6" />
-          </svg>
-          <span class="sr-only"> {{ text.common.newTab }}</span>
-        </a>
+            {{ text.edition.listen }}
+            <svg
+              class="size-[1.125rem] shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M13 5h6v6m0-6-9 9M19 13v6H5V5h6" />
+            </svg>
+            <span class="sr-only"> {{ text.common.newTab }}</span>
+          </a>
+        }
         <app-spotify-listen
-          [uri]="trackUri()"
+          [load]="playbackLoader()"
           [subject]="text.edition.subject(song.title, song.artist)"
-          [url]="song.spotifyUrl"
+          [url]="href ?? ''"
         />
       </div>
     }

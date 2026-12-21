@@ -64,6 +64,30 @@ describe('Fixture HTTP responses', () => {
     expect(last.pagination).toEqual({ limit: 30, nextCursor: null });
   });
 
+  it('serves editions with and without the Spotify fields of an older API', async () => {
+    const list = parseTrackListResponse(
+      await firstValueFrom(http.get('/api/tracks', { params: { timezone } })),
+      true,
+    );
+    expect(list.data.some((track) => track.spotifyUrl === undefined)).toBe(true);
+    expect(list.data.some((track) => track.spotifyUrl !== undefined)).toBe(true);
+    const extras = parseExtraListResponse(await firstValueFrom(http.get('/api/extras')), true);
+    expect(extras.data.some((extra) => extra.spotifyUrl === undefined)).toBe(true);
+    expect(extras.data.some((extra) => extra.spotifyUrl !== undefined)).toBe(true);
+  });
+
+  it('never resolves playback: fixtures carry no Spotify content', async () => {
+    for (const url of [
+      '/api/tracks/2027-02-04/spotify',
+      '/api/extras/2027-02-03/ext_fixture00001/spotify',
+    ]) {
+      await expect(firstValueFrom(http.get(url))).rejects.toMatchObject({
+        status: 503,
+        error: { error: { code: 'PLAYBACK_UNAVAILABLE' } },
+      });
+    }
+  });
+
   it('simulates an empty history and an unpublished song', async () => {
     location.search = '?fixture=empty';
     await expect(firstValueFrom(http.get('/api/tracks'))).resolves.toEqual({

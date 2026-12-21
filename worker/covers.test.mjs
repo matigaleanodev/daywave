@@ -7,8 +7,8 @@ const clientId = 'synthetic-client-id';
 const clientSecret = 'synthetic-client-secret-value';
 const env = { SPOTIFY_CLIENT_ID: clientId, SPOTIFY_CLIENT_SECRET: clientSecret };
 const date = '2027-01-05';
-const trackId = '4JlpoTqWdPewEGsnKcZ6ZG';
-const otherId = '7ouMYWpwJ422jRcDASZB7P';
+const trackId = 'x'.repeat(21) + '1';
+const otherId = 'x'.repeat(21) + '2';
 const image640 = 'https://i.scdn.co/image/ab67616d0000b273synthetic640';
 const tokenUrl = 'https://accounts.spotify.com/api/token';
 const trackUrl = (id) => `https://api.spotify.com/v1/tracks/${id}`;
@@ -118,12 +118,69 @@ test('missing, future or unpublished editions never reach Spotify', async () => 
   assert.deepEqual(spotifyCalls(), []);
 });
 
+const invalidIds = ['', 'invalid/id', trackId.slice(0, 21), `${trackId}?market=AR`];
+
 test('an edition without a usable Spotify reference is not resolved', async () => {
-  for (const id of [undefined, '', 'invalid/id', '4JlpoTqWdPewEGsnKcZ6Z', `${trackId}?market=AR`]) {
+  // Un ID inválido dentro de la edición (API vieja) es una edición sin portada.
+  for (const id of invalidIds) {
     editions.set(date, { status: 'found', track: { date, spotifyTrackId: id } });
     assert.deepEqual(await resolver().resolve(date, env), { kind: 'not-found' });
   }
+  // Sin ID en la edición, la pista que no se puede resolver deja la portada no disponible, sin
+  // cachear: puede resolverse en el pedido siguiente.
+  for (const id of [undefined, null, ...invalidIds]) {
+    editions.set(date, { status: 'found', trackId: async () => id });
+    assert.deepEqual(await resolver().resolve(date, env), {
+      kind: 'unavailable',
+      cacheable: false,
+    });
+  }
+  editions.set(date, { status: 'found', track: { date } });
+  assert.deepEqual(await resolver().resolve(date, env), { kind: 'unavailable', cacheable: false });
   assert.deepEqual(spotifyCalls(), []);
+  assert.deepEqual([...cache.entries.keys()], []);
+});
+
+test('an unresolved track is not remembered: the next request can still resolve it', async () => {
+  const covers = resolver();
+  editions.set(date, { status: 'found', trackId: async () => null });
+  assert.equal((await covers.resolve(date, env)).kind, 'unavailable');
+  respond(tokenUrl, Response.json(tokenBody()));
+  respond(trackUrl(trackId), Response.json(spotifyTrack()));
+  editions.set(date, { status: 'found', trackId: async () => trackId });
+  assert.deepEqual(await covers.resolve(date, env), {
+    kind: 'redirect',
+    url: image640,
+    maxAge: 3600,
+  });
+});
+
+test('a cached cover is served without resolving the track again', async () => {
+  let resolutions = 0;
+  const resolving = (id) => ({
+    status: 'found',
+    trackId: async () => {
+      resolutions += 1;
+      return id;
+    },
+  });
+  respond(tokenUrl, Response.json(tokenBody()));
+  respond(trackUrl(trackId), Response.json(spotifyTrack()));
+  editions.set(date, resolving(trackId));
+  assert.equal((await resolver().resolve(date, env)).url, image640);
+  assert.equal(resolutions, 1);
+
+  // Con la portada en caché, una resolución caída (null) no impide servirla.
+  editions.set(date, resolving(null));
+  const outcome = await resolver().resolve(date, env);
+  assert.deepEqual(outcome, { kind: 'redirect', url: image640, maxAge: 3600 });
+  assert.equal(resolutions, 1);
+  assert.equal(spotifyCalls().length, 2);
+
+  // La visibilidad se sigue consultando antes que la caché.
+  editions.set(date, { status: 'missing' });
+  assert.deepEqual(await resolver().resolve(date, env), { kind: 'not-found' });
+  assert.equal(resolutions, 1);
 });
 
 test('a failing Daywave API degrades to the fallback without calling Spotify', async () => {
@@ -160,7 +217,7 @@ test('reuses the access token until shortly before it expires', async () => {
   await covers.resolve('2027-01-06', env);
   assert.equal(spotifyCalls().filter(({ url }) => url === tokenUrl).length, 1);
 
-  const thirdId = '1lDWb6b6ieDQ2xT7ewTC3G';
+  const thirdId = 'x'.repeat(21) + '3';
   editions.set('2027-01-07', {
     status: 'found',
     track: { date: '2027-01-07', spotifyTrackId: thirdId },
@@ -288,35 +345,66 @@ test('serves a resolved cover from the cache, still checking visibility first', 
   assert.deepEqual(await resolver().resolve(date, env), { kind: 'not-found' });
 });
 
-test('the browser never keeps a URL beyond 24 hours after it was resolved', async () => {
+test('the cover URL is kept at most one hour after it was resolved, in the browser too', async () => {
+  // Terms IV.3(2)(a): solo la caché temporal estrictamente necesaria para el rendimiento.
+  assert.equal(coverLimits.resolvedTtl, 60 * 60_000);
+  assert.equal(coverLimits.browserMaxAge * 1000, coverLimits.resolvedTtl);
   const covers = resolver();
   respond(tokenUrl, Response.json(tokenBody()));
   respond(trackUrl(trackId), Response.json(spotifyTrack()));
-  await covers.resolve(date, env);
-  clock += 23.5 * 3_600_000;
+  assert.equal((await covers.resolve(date, env)).maxAge, 3600);
+  const [stored] = [...cache.entries.values()];
+  assert.equal(stored.headers.get('cache-control'), 'max-age=3600');
+
+  clock += 30 * 60_000;
   const outcome = await covers.resolve(date, env);
   assert.equal(outcome.kind, 'redirect');
+  // The browser keeps the redirect only until the Worker's own entry expires.
   assert.equal(outcome.maxAge, 1800);
+  assert.equal(spotifyCalls().filter(({ url }) => url === trackUrl(trackId)).length, 1);
 
-  clock += 31 * 60_000;
+  clock += 30 * 60_000;
   respond(tokenUrl, Response.json(tokenBody('synthetic-access-token-2')));
   respond(trackUrl(trackId), Response.json(spotifyTrack()));
   assert.equal((await covers.resolve(date, env)).maxAge, 3600);
   assert.equal(spotifyCalls().filter(({ url }) => url === trackUrl(trackId)).length, 2);
 });
 
-test('a changed musical reference resolves the new track, not the cached one', async () => {
+test('entries written with the former 24-hour limit are never read again', async () => {
+  await cache.put(
+    `https://daywave-covers.invalid/__covers-cache/v2/daily/${date}`,
+    new Response('https://i.scdn.co/image/synthetic-old', {
+      headers: { 'Cache-Control': 'max-age=86400', 'X-Until': String(clock + 86_400_000) },
+    }),
+  );
+  respond(tokenUrl, Response.json(tokenBody()));
+  respond(trackUrl(trackId), Response.json(spotifyTrack()));
+  assert.deepEqual(await resolver().resolve(date, env), {
+    kind: 'redirect',
+    url: image640,
+    maxAge: 3600,
+  });
+});
+
+test('caches the cover by edition and never keeps the Spotify track ID', async () => {
   const covers = resolver();
   respond(tokenUrl, Response.json(tokenBody()));
   respond(trackUrl(trackId), Response.json(spotifyTrack()));
   await covers.resolve(date, env);
-  editions.set(date, published(otherId));
-  const otherImage = 'https://i.scdn.co/image/ab67616d0000b273other';
-  respond(
-    trackUrl(otherId),
-    Response.json(spotifyTrack(otherId, [{ url: otherImage, width: 640 }])),
+  const stored = await Promise.all(
+    [...cache.entries].map(async ([key, response]) => key + ' ' + (await response.clone().text())),
   );
-  assert.equal((await covers.resolve(date, env)).url, otherImage);
+  assert.deepEqual(
+    [...cache.entries.keys()],
+    [`https://daywave-covers.invalid/__covers-cache/v3/daily/${date}`],
+  );
+  assert.ok(stored.every((entry) => !entry.includes(trackId)));
+  assert.ok(logs.every((entry) => !entry.includes(trackId)));
+
+  // Until it expires, the edition keeps its cached cover even if its reference changes.
+  editions.set(date, published(otherId));
+  assert.equal((await covers.resolve(date, env)).url, image640);
+  assert.ok(!spotifyCalls().some(({ url }) => url === trackUrl(otherId)));
 });
 
 test('recoverable errors are cached briefly per track', async () => {
@@ -453,7 +541,7 @@ test('a 429 while renewing the token after a 401 blocks for the full Retry-After
   const before = spotifyCalls().length;
   assert.equal((await covers.resolve(date, env)).kind, 'unavailable');
   assert.equal(spotifyCalls().length, before);
-  assert.ok(await cache.match('https://daywave-covers.invalid/__covers-cache/v1/blocked'));
+  assert.ok(await cache.match('https://daywave-covers.invalid/__covers-cache/v3/blocked'));
 });
 
 test('no lookup already under way calls Spotify after another one hits a 429', async () => {
@@ -536,7 +624,8 @@ test('responses expose no internal detail and redirect only to the image', async
   const redirect = coverResponse({ kind: 'redirect', url: image640, maxAge: 1200 }, 'GET');
   assert.equal(redirect.status, 302);
   assert.equal(redirect.headers.get('location'), image640);
-  assert.equal(redirect.headers.get('cache-control'), 'public, max-age=1200');
+  // Only the visitor's browser may keep the image URL: never a shared cache.
+  assert.equal(redirect.headers.get('cache-control'), 'private, max-age=1200');
   assert.equal(redirect.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(redirect.headers.get('x-content-type-options'), 'nosniff');
 

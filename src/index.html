@@ -38,7 +38,14 @@
       (() => {
         const root = document.documentElement;
         const segments = location.pathname.split('/').filter(Boolean);
-        const legal = { privacidad: 'es', terminos: 'es', privacy: 'en', terms: 'en' };
+        const legal = {
+          privacidad: 'es',
+          terminos: 'es',
+          'datos-de-spotify': 'es',
+          privacy: 'en',
+          terms: 'en',
+          'spotify-data': 'en',
+        };
         const primary = (tag) => String(tag).trim().toLowerCase().split('-')[0];
         let language =
           segments[0] === 'es' || segments[0] === 'en'

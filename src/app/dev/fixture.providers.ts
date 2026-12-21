@@ -46,8 +46,12 @@ const fixtureTracks: readonly Track[] = Array.from({ length: 35 }, (_, index) =>
     artist: 'Artista de ejemplo',
     album: 'Sesiones de desarrollo',
     releaseYear: 1999,
-    spotifyTrackId,
-    spotifyUrl: 'https://open.spotify.com/track/' + spotifyTrackId,
+    // Like the current API, most editions carry no Spotify fields; every third one keeps the
+    // fictitious fields of an older API.
+    ...(index % 3 === 2 && {
+      spotifyTrackId,
+      spotifyUrl: 'https://open.spotify.com/track/' + spotifyTrackId,
+    }),
     selectionCriterion: 'development-fixture',
     createdAt: date + 'T00:00:00.000Z',
     ...(index % 2 === 0 && { coverUrl: '/fixtures/cover.svg' }),
@@ -75,8 +79,6 @@ export const fixtureExtras: readonly Extra[] = [
     artist: 'Conjunto Ficticio',
     album: 'Archivo especial',
     releaseYear: 1985,
-    spotifyTrackId: 'fixture-extra-2',
-    spotifyUrl: 'https://open.spotify.com/track/fixture-extra-2',
     description: 'Segunda extraordinaria ficticia del mismo día, sin portada.',
     descriptionEn: 'Second fictional special edition of the same day, without a cover.',
   },
@@ -88,8 +90,6 @@ export const fixtureExtras: readonly Extra[] = [
     artist: 'Artista invitada',
     album: 'Sesión especial',
     releaseYear: 1977,
-    spotifyTrackId: 'fixture-extra-1',
-    spotifyUrl: 'https://open.spotify.com/track/fixture-extra-1',
     coverUrl: '/fixtures/cover.svg',
     description: 'Una extraordinaria ficticia para revisar la vista.\n\nTiene dos párrafos.',
     descriptionEn: 'A fictional special edition to review the view.\n\nIt has two paragraphs.',
@@ -161,6 +161,13 @@ function extrasResponse(url: string, scenario: string | null) {
 
 const fixtureInterceptor: HttpInterceptorFn = (request, next) => {
   const scenario = new URLSearchParams(inject(DOCUMENT).location.search).get('fixture');
+  // Fixtures carry no Spotify content: playback is never available, and nothing leaves the app.
+  if (
+    request.method === 'GET' &&
+    /^\/api\/(?:tracks\/[^/]+|extras\/[^/]+\/[^/]+)\/spotify$/.test(request.url)
+  ) {
+    return fixtureError(503, 'PLAYBACK_UNAVAILABLE', 'Playback is not available right now');
+  }
   if (request.method === 'GET' && /^\/api\/extras(?:\/[^/]+\/[^/]+)?$/.test(request.url)) {
     return extrasResponse(request.url, scenario);
   }

@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { map } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { I18n, type Language } from '../core/i18n/i18n';
+import { listenHref, PlaybackApi, WORKER_ROUTES } from '../core/playback-api';
 import { type Edition, isExtra } from '../core/track';
 import { AlbumCover } from './album-cover';
 import { RecordSleeve } from './record-sleeve';
@@ -47,10 +49,21 @@ export class TrackFeature {
   protected readonly nonLatin = computed(() =>
     /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(this.track().title),
   );
-  /** Taken from the validated Spotify link, so the player and the link always match. */
-  protected readonly trackUri = computed(
-    () => `spotify:track:${new URL(this.track().spotifyUrl).pathname.split('/')[2]}`,
-  );
+  private readonly playbackApi = inject(PlaybackApi);
+  private readonly workerRoutes = inject(WORKER_ROUTES);
+  /** "Listen on Spotify": the Worker resolves the edition's link at the moment of the click. */
+  protected readonly listenHref = computed(() => listenHref(this.track(), this.workerRoutes));
+  /**
+   * The player asks for the edition's playback only when it opens; one loader per edition, so a
+   * new edition closes the player and never reuses the previous song.
+   */
+  protected readonly playbackLoader = computed(() => {
+    const edition = this.track();
+    return () =>
+      this.playbackApi
+        .resolve(edition)
+        .pipe(map(({ spotifyTrackId }) => `spotify:track:${spotifyTrackId}`));
+  });
   /**
    * The note in the interface language, or the other one when it has no translation. Nothing is
    * translated here: a note only exists in the languages the API sends.

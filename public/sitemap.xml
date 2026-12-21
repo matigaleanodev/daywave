@@ -40,4 +40,12 @@
     <loc>https://daywave.matiasgaleano.dev/terms</loc>
     <changefreq>yearly</changefreq>
   </url>
+  <url>
+    <loc>https://daywave.matiasgaleano.dev/datos-de-spotify</loc>
+    <changefreq>yearly</changefreq>
+  </url>
+  <url>
+    <loc>https://daywave.matiasgaleano.dev/spotify-data</loc>
+    <changefreq>yearly</changefreq>
+  </url>
 </urlset>

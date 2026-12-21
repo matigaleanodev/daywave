@@ -2,8 +2,18 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment';
-import { apiError, sampleTrack, sampleTrackWithEditorial } from '../testing/sample-track';
-import { isPublicationDate, parseTrackListResponse, parseTrackResponse } from './track';
+import {
+  apiError,
+  legacySampleTrack,
+  sampleTrack,
+  sampleTrackWithEditorial,
+} from '../testing/sample-track';
+import {
+  hasApiErrorCode,
+  isPublicationDate,
+  parseTrackListResponse,
+  parseTrackResponse,
+} from './track';
 import { TracksApi } from './tracks-api';
 
 describe('TracksApi', () => {
@@ -124,14 +134,40 @@ describe('API boundary', () => {
       expect(isPublicationDate(date)).toBe(false);
   });
 
+  it('accepts an edition without Spotify fields and one from an older API that sends them', () => {
+    expect(parseTrackResponse({ data: sampleTrack })).toEqual({ data: sampleTrack });
+    expect(parseTrackResponse({ data: legacySampleTrack })).toEqual({ data: legacySampleTrack });
+    expect(
+      parseTrackListResponse({
+        data: [sampleTrack, legacySampleTrack],
+        pagination: { limit: 30, nextCursor: null },
+      }).data,
+    ).toEqual([sampleTrack, legacySampleTrack]);
+  });
+
+  it('still validates the Spotify fields of an older API when they come', () => {
+    for (const spotifyTrackId of ['', '  ', 42]) {
+      expect(() =>
+        parseTrackResponse({ data: { ...legacySampleTrack, spotifyTrackId } }),
+      ).toThrow();
+    }
+    expect(() =>
+      parseTrackResponse({ data: { ...legacySampleTrack, spotifyUrl: null } }),
+    ).toThrow();
+  });
+
+  it('recognizes the playback error code', () => {
+    expect(hasApiErrorCode(apiError('PLAYBACK_UNAVAILABLE'), 'PLAYBACK_UNAVAILABLE')).toBe(true);
+  });
+
   it('rejects unsafe or unrelated outgoing URLs', () => {
     for (const spotifyUrl of [
       'javascript:alert(1)',
-      'https://open.spotify.com.evil.test/track/1234567890123456789012',
+      'https://open.spotify.com.evil.test/track/SyntheticTrackId000001',
       'https://example.com',
-      'https://open.spotify.com/album/1234567890123456789012',
+      'https://open.spotify.com/album/SyntheticTrackId000001',
     ]) {
-      expect(() => parseTrackResponse({ data: { ...sampleTrack, spotifyUrl } })).toThrow();
+      expect(() => parseTrackResponse({ data: { ...legacySampleTrack, spotifyUrl } })).toThrow();
     }
     expect(() =>
       parseTrackResponse({ data: { ...sampleTrack, coverUrl: 'http://example.com/cover' } }),

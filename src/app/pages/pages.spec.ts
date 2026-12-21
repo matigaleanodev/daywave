@@ -9,7 +9,12 @@ import { routes } from '../app.routes';
 import { provideI18n } from '../core/i18n/provide-i18n';
 import type { Track } from '../core/track';
 import { spanishBrowser } from '../testing/languages';
-import { apiError, sampleTrack, sampleTrackWithEditorial } from '../testing/sample-track';
+import {
+  apiError,
+  legacySampleTrack,
+  sampleTrack,
+  sampleTrackWithEditorial,
+} from '../testing/sample-track';
 
 describe('Public pages', () => {
   const defaultEnvironment = { ...environment };
@@ -505,6 +510,7 @@ describe('Public pages', () => {
   });
 
   it('retries daily failures and displays the complete selection', async () => {
+    Object.assign(environment, { coverResolver: true });
     await harness.navigateByUrl('/');
     http
       .expectOne((req) => req.url.endsWith('/today'))
@@ -547,8 +553,9 @@ describe('Public pages', () => {
     expect(harness.routeNativeElement?.querySelector('time')?.textContent?.trim()).toBe(
       '1 de enero de 2027',
     );
+    // The Worker resolves the link when it is followed: the page carries no Spotify data.
     const spotify = harness.routeNativeElement?.querySelector('a[target="_blank"]');
-    expect(spotify?.getAttribute('href')).toBe(sampleTrack.spotifyUrl);
+    expect(spotify?.getAttribute('href')).toBe('/listen/tracks/2027-01-01');
     expect(spotify?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(spotify?.textContent).toContain('se abre en otra pestaña');
     expect(document.activeElement).toBe(harness.routeNativeElement?.querySelector('h1'));
@@ -773,8 +780,8 @@ describe('Public pages', () => {
   });
 
   it('shows configured annual Spotify playlists only in history', async () => {
-    const url = 'https://open.spotify.com/playlist/0123456789abcdefghijkl';
-    const nextUrl = 'https://open.spotify.com/playlist/abcdefghijkl0123456789';
+    const url = 'https://open.spotify.com/playlist/SyntheticPlaylist00001';
+    const nextUrl = 'https://open.spotify.com/playlist/SyntheticPlaylist00002';
     Object.assign(environment, {
       spotifyPlaylists: {
         '2027': url + '?si=sharing-token',
@@ -804,17 +811,19 @@ describe('Public pages', () => {
     }
     expect(text()).toContain('Las canciones pueden tardar en aparecer en Spotify');
 
+    // Without the Worker (local development), an older API's own link is the fallback.
     await harness.navigateByUrl('/');
-    http.expectOne((req) => req.url.endsWith('/today')).flush({ data: sampleTrack });
+    http.expectOne((req) => req.url.endsWith('/today')).flush({ data: legacySampleTrack });
     harness.detectChanges();
     expect(text()).toContain(sampleTrack.title);
     expect(harness.routeNativeElement?.querySelectorAll('a[target="_blank"]')).toHaveLength(1);
     expect(
       harness.routeNativeElement?.querySelector('a[target="_blank"]')?.getAttribute('href'),
-    ).toBe(sampleTrack.spotifyUrl);
+    ).toBe(legacySampleTrack.spotifyUrl);
   });
 
   it('offers the official Spotify player on demand in today and in each edition', async () => {
+    Object.assign(environment, { coverResolver: true });
     const script = () =>
       document.head.querySelector('script[src="https://open.spotify.com/embed/iframe-api/v1"]');
     const listen = () =>
@@ -829,7 +838,9 @@ describe('Public pages', () => {
     expect(script()).toBeNull();
     expect(
       harness.routeNativeElement?.querySelector('a[target="_blank"]')?.getAttribute('href'),
-    ).toBe(sampleTrack.spotifyUrl);
+    ).toBe('/listen/tracks/2027-01-01');
+    // Nothing about the playback is asked until a visitor opens the player.
+    http.expectNone((req) => req.url.includes('/spotify'));
 
     await harness.navigateByUrl('/tracks/2027-01-01');
     http.expectOne((req) => req.url.endsWith('/tracks/2027-01-01')).flush({ data: sampleTrack });
@@ -841,8 +852,8 @@ describe('Public pages', () => {
   });
 
   it('offers the annual playlist player only for years the operator verified', async () => {
-    const url = 'https://open.spotify.com/playlist/0123456789abcdefghijkl';
-    const nextUrl = 'https://open.spotify.com/playlist/abcdefghijkl0123456789';
+    const url = 'https://open.spotify.com/playlist/SyntheticPlaylist00001';
+    const nextUrl = 'https://open.spotify.com/playlist/SyntheticPlaylist00002';
     Object.assign(environment, {
       spotifyPlaylists: { '2027': url, '2028': nextUrl },
       spotifyPlaylistPlayers: [],
@@ -875,7 +886,7 @@ describe('Public pages', () => {
   it('keeps external Spotify links out of fixture mode', async () => {
     Object.assign(environment, {
       fixtures: true,
-      spotifyPlaylists: { '2027': 'https://open.spotify.com/playlist/0123456789abcdefghijkl' },
+      spotifyPlaylists: { '2027': 'https://open.spotify.com/playlist/SyntheticPlaylist00001' },
     });
 
     await harness.navigateByUrl('/history');
@@ -912,6 +923,57 @@ describe('Public pages', () => {
     expect(text()).not.toContain('Escuchar');
     expect(page().querySelector('a[href="/privacidad"]')).not.toBeNull();
     expect(document.title).toBe('Privacy policy · Daywave');
+    http.verify();
+  });
+
+  it('explains in both languages how Daywave uses Spotify data, without API requests', async () => {
+    const page = () => harness.routeNativeElement!;
+    await harness.navigateByUrl('/datos-de-spotify');
+    expect(page().querySelector('h1')?.textContent).toContain('Datos de Spotify');
+    expect(page().getAttribute('lang')).toBeNull();
+    expect(text()).toContain('Última actualización: 20 de diciembre de 2026');
+    for (const copy of [
+      'Daywave no guarda datos de Spotify',
+      'hasta 10 minutos',
+      'hasta 2 minutos',
+      'hasta 1 hora',
+      'sus propias playlists anuales',
+      'en su página o en el historial',
+      'embed oficial de Spotify',
+      'MusicBrainz, ListenBrainz y Wikidata',
+      'La edición se ve igual',
+    ]) {
+      expect(text()).toContain(copy);
+    }
+    expect(text()).not.toMatch(/certific|aprobad|validad/i);
+    expect(text()).not.toMatch(/60 minutos|24 horas/);
+    expect(page().querySelector('a[href="/spotify-data"]')?.getAttribute('hreflang')).toBe('en');
+    expect(page().querySelector('a[href="/privacidad"]')).not.toBeNull();
+    expect(document.title).toBe('Datos de Spotify · Daywave');
+    await vi.waitFor(() => expect(document.activeElement).toBe(page().querySelector('h1')));
+
+    await harness.navigateByUrl('/spotify-data');
+    expect(page().querySelector('h1')?.textContent).toContain('Spotify data');
+    expect(page().getAttribute('lang')).toBe('en');
+    expect(text()).toContain('Last updated: December 20, 2026');
+    for (const copy of [
+      "Daywave doesn't store Spotify data",
+      'up to 10 minutes',
+      'up to 2 minutes',
+      'up to 1 hour',
+      'its own yearly playlists',
+      'on its page or in the history',
+      "Spotify's official embed",
+      'MusicBrainz, ListenBrainz and Wikidata',
+      'The edition looks the same',
+    ]) {
+      expect(text()).toContain(copy);
+    }
+    expect(text()).not.toMatch(/certif|approved|validated/i);
+    expect(text()).not.toMatch(/60 minutes|24 hours/);
+    expect(page().querySelector('a[href="/datos-de-spotify"]')).not.toBeNull();
+    expect(page().querySelector('a[href="/privacy"]')).not.toBeNull();
+    expect(document.title).toBe('Spotify data · Daywave');
     http.verify();
   });
 

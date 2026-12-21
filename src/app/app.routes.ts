@@ -41,6 +41,18 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/terms-page').then((m) => m.TermsPage),
   },
   {
+    path: 'datos-de-spotify',
+    title: title('spotify'),
+    data: { lang: 'es' },
+    loadComponent: () => import('./pages/spotify-page').then((m) => m.SpotifyPage),
+  },
+  {
+    path: 'spotify-data',
+    title: title('spotify'),
+    data: { lang: 'en' },
+    loadComponent: () => import('./pages/spotify-page').then((m) => m.SpotifyPage),
+  },
+  {
     matcher: optionalLanguage,
     children: [
       {

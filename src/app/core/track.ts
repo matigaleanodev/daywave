@@ -4,11 +4,16 @@ export interface Track {
   readonly artist: string;
   readonly album: string;
   readonly releaseYear: number;
-  readonly spotifyTrackId: string;
-  readonly spotifyUrl: string;
   readonly selectionCriterion: string;
   readonly createdAt: string;
-  /** Sent by older API versions only; otherwise the Worker resolves the cover on demand. */
+  /**
+   * Sent by older API versions only. The current API keeps no Spotify data: playback is resolved
+   * on demand (`PlaybackApi`) and the cover by the Worker.
+   */
+  readonly spotifyTrackId?: string;
+  /** Older API versions only, like `spotifyTrackId`. */
+  readonly spotifyUrl?: string;
+  /** Older API versions only; otherwise the Worker resolves the cover on demand. */
   readonly coverUrl?: string;
   /** Editorial note in Spanish. */
   readonly description?: string;
@@ -31,8 +36,9 @@ export interface Extra {
   readonly artist: string;
   readonly album: string;
   readonly releaseYear: number;
-  readonly spotifyTrackId: string;
-  readonly spotifyUrl: string;
+  /** Older API versions only, as in `Track`. */
+  readonly spotifyTrackId?: string;
+  readonly spotifyUrl?: string;
   readonly coverUrl?: string;
   readonly description: string;
   readonly descriptionEn: string;
@@ -78,6 +84,7 @@ export interface ErrorResponse {
       | 'INVALID_EXTRA_ID'
       | 'EXTRA_NOT_FOUND'
       | 'ROUTE_NOT_FOUND'
+      | 'PLAYBACK_UNAVAILABLE'
       | 'INTERNAL_ERROR';
     readonly message: string;
     readonly requestId?: string;
@@ -129,7 +136,7 @@ function isImageUrl(value: unknown, fixtures: boolean): boolean {
   );
 }
 
-function isSpotifyUrl(value: unknown): boolean {
+export function isSpotifyUrl(value: unknown): value is string {
   if (typeof value !== 'string' || !URL.canParse(value)) return false;
   const url = new URL(value);
   return (
@@ -140,18 +147,29 @@ function isSpotifyUrl(value: unknown): boolean {
   );
 }
 
+/**
+ * Spotify fields that older API versions still send: each one is validated when present, and an
+ * edition without them is complete.
+ */
+function hasValidLegacySpotify(value: Record<string, unknown>, fixtures: boolean): boolean {
+  return (
+    (value['spotifyTrackId'] === undefined || isNonEmptyString(value['spotifyTrackId'])) &&
+    (value['spotifyUrl'] === undefined || isSpotifyUrl(value['spotifyUrl'])) &&
+    (value['coverUrl'] === undefined || isImageUrl(value['coverUrl'], fixtures))
+  );
+}
+
 function parseTrack(value: unknown, fixtures: boolean): Track {
   if (
     !isRecord(value) ||
-    !['title', 'artist', 'album', 'spotifyTrackId', 'selectionCriterion'].every((field) =>
+    !['title', 'artist', 'album', 'selectionCriterion'].every((field) =>
       isNonEmptyString(value[field]),
     ) ||
     typeof value['date'] !== 'string' ||
     !isPublicationDate(value['date']) ||
     !Number.isInteger(value['releaseYear']) ||
-    !isSpotifyUrl(value['spotifyUrl']) ||
     !isUtcInstant(value['createdAt']) ||
-    (value['coverUrl'] !== undefined && !isImageUrl(value['coverUrl'], fixtures)) ||
+    !hasValidLegacySpotify(value, fixtures) ||
     (value['description'] !== undefined && typeof value['description'] !== 'string') ||
     (value['descriptionEn'] !== undefined && typeof value['descriptionEn'] !== 'string')
   ) {
@@ -163,7 +181,7 @@ function parseTrack(value: unknown, fixtures: boolean): Track {
 function parseExtra(value: unknown, fixtures: boolean): Extra {
   if (
     !isRecord(value) ||
-    !['title', 'artist', 'album', 'spotifyTrackId', 'description', 'descriptionEn'].every((field) =>
+    !['title', 'artist', 'album', 'description', 'descriptionEn'].every((field) =>
       isNonEmptyString(value[field]),
     ) ||
     typeof value['date'] !== 'string' ||
@@ -171,8 +189,7 @@ function parseExtra(value: unknown, fixtures: boolean): Extra {
     !isExtraId(value['id']) ||
     !isUtcInstant(value['publishAt']) ||
     !Number.isInteger(value['releaseYear']) ||
-    !isSpotifyUrl(value['spotifyUrl']) ||
-    (value['coverUrl'] !== undefined && !isImageUrl(value['coverUrl'], fixtures))
+    !hasValidLegacySpotify(value, fixtures)
   ) {
     throw new Error('Invalid special edition response');
   }

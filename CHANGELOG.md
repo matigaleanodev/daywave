@@ -2,6 +2,10 @@
 
 [Español](CHANGELOG.es.md)
 
+## 1.6.1
+
+- Publishes the interactive architecture diagram at `/architecture/en` and `/architecture/es`.
+
 ## 1.6.0
 
 - Resolves playback and cover art for visible editions through the Daywave API, on demand.

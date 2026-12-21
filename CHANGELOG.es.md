@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 1.6.1
+
+- Publica el diagrama interactivo de arquitectura en `/architecture/es` y `/architecture/en`.
+
 ## 1.6.0
 
 - Resuelve la reproducción y las portadas de ediciones visibles bajo demanda mediante la API de Daywave.

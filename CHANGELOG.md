@@ -2,6 +2,10 @@
 
 [Español](CHANGELOG.es.md)
 
+## 1.6.3
+
+- Daywave moves to `https://daywave.club`: canonical links, Open Graph, Player Cards, sitemap, robots, the social card and the legal pages use it. The Worker keeps `daywave.matiasgaleano.dev` as a custom domain so it can redirect to the new one.
+
 ## 1.6.2
 
 - Removes the architecture diagram pages: the interactive diagrams now live on the portfolio.

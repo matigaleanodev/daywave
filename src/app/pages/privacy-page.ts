@@ -28,9 +28,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
         <h1 #heading id="privacy-title" class="edition-title" tabindex="-1">Privacy policy</h1>
         <p>
           Daywave is a personal project by Matías Galeano that shares one song a day at
-          daywave.matiasgaleano.dev. It has no accounts, forms, analytics or advertising, and it
-          does not set its own cookies. This page explains what data is processed when you visit it.
-          Your use of Daywave is subject to this policy.
+          daywave.club. It has no accounts, forms, analytics or advertising, and it does not set its
+          own cookies. This page explains what data is processed when you visit it. Your use of
+          Daywave is subject to this policy.
         </p>
 
         <h2>What Daywave processes</h2>
@@ -150,9 +150,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
         </h1>
         <p>
           Daywave es un proyecto personal de Matías Galeano que comparte una canción por día en
-          daywave.matiasgaleano.dev. No tiene cuentas, formularios, analíticas ni publicidad, y no
-          usa cookies propias. Esta página explica qué datos se tratan cuando lo visitás. Usar
-          Daywave implica aceptar esta política.
+          daywave.club. No tiene cuentas, formularios, analíticas ni publicidad, y no usa cookies
+          propias. Esta página explica qué datos se tratan cuando lo visitás. Usar Daywave implica
+          aceptar esta política.
         </p>
 
         <h2>Qué trata Daywave</h2>

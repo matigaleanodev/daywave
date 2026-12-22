@@ -2,7 +2,7 @@
 
 [English](DEPLOYMENT.md)
 
-Daywave se publica como un Worker con assets estáticos en `https://daywave.matiasgaleano.dev`. La configuración vive en [`wrangler.jsonc`](wrangler.jsonc) y los valores públicos del build en [`deploy/production.json`](deploy/production.json).
+Daywave se publica como un Worker con assets estáticos en `https://daywave.club`. El dominio anterior, `https://daywave.matiasgaleano.dev`, redirige a él con un 301. La configuración vive en [`wrangler.jsonc`](wrangler.jsonc) y los valores públicos del build en [`deploy/production.json`](deploy/production.json).
 
 ## Cómo se sirve
 
@@ -33,10 +33,10 @@ Daywave se publica como un Worker con assets estáticos en `https://daywave.mati
 
 El workflow de despliegue usa credenciales como secretos del entorno `production` de GitHub, limitado a `main` y sin revisores: el merge autorizado del release es la aprobación. Los secretos de portadas del Worker viven en Cloudflare (ver abajo).
 
-| Secreto                 | Valor                                                                                                                                                                                                                                                                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_ACCOUNT_ID` | Account ID de la cuenta de Cloudflare que contiene la zona `matiasgaleano.dev`.                                                                                                                                                                                                                                                                  |
-| `CLOUDFLARE_API_TOKEN`  | Token propio (Custom token) con **Account › Workers Scripts › Edit** sobre esa cuenta más **Zone › Workers Routes › Edit** y **Zone › Zone › Read** solo sobre la zona `matiasgaleano.dev` (la lectura permite que el dominio propio resuelva la zona). Sin otros permisos ni zonas. Conviene fijarle vencimiento y rotarlo con el mismo script. |
+| Secreto                 | Valor                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | Account ID de la cuenta de Cloudflare que contiene las zonas `daywave.club` y `matiasgaleano.dev`.                                                                                                                                                                                                                                                                    |
+| `CLOUDFLARE_API_TOKEN`  | Token propio (Custom token) con **Account › Workers Scripts › Edit** sobre esa cuenta más **Zone › Workers Routes › Edit** y **Zone › Zone › Read** solo sobre las zonas `daywave.club` y `matiasgaleano.dev` (la lectura permite que cada dominio propio resuelva su zona). Sin otros permisos ni zonas. Conviene fijarle vencimiento y rotarlo con el mismo script. |
 
 ### Secretos de portadas
 
@@ -52,7 +52,7 @@ Configuralos con `npx wrangler secret put <NOMBRE>` desde la raíz del repositor
 
 ## Configuración inicial
 
-1. Verificar que la zona `matiasgaleano.dev` esté activa en Cloudflare y que `daywave` no tenga un registro DNS CNAME existente: el dominio propio de Workers crea el registro y el certificado.
+1. Verificar que las zonas `daywave.club` y `matiasgaleano.dev` estén activas en Cloudflare y que ni `daywave.club` ni `daywave.matiasgaleano.dev` tengan un registro DNS existente: el dominio propio de Workers crea los registros y los certificados.
 2. Crear el token del cuadro anterior en **My Profile › API Tokens › Create Token › Custom token**.
 3. Desde WSL, en la raíz del repositorio, ejecutar `bash scripts/setup-github-secrets.sh`. Crea o ajusta el entorno `production` (solo `main`, sin revisores) y pide ambos valores sin eco.
 4. Publicar antes el backend con el origen del sitio en CORS (ver [Dependencias del backend](#dependencias-del-backend)).
@@ -77,7 +77,7 @@ Después de una release, [`sync-dev.yml`](.github/workflows/sync-dev.yml) abre e
 ```sh
 npm run preview          # build productivo, verify:dist y wrangler dev en http://127.0.0.1:8787
 npm run verify:site      # en otra terminal, contra la preview
-node scripts/verify-site.mjs https://daywave.matiasgaleano.dev   # contra el sitio publicado
+node scripts/verify-site.mjs https://daywave.club   # contra el sitio publicado
 ```
 
 La preview usa la API real. El backend debe permitir el origen del navegador por CORS: la preview local (`http://127.0.0.1:8787`) no figura en la lista productiva, así que en local la API solo responde a recorridos que reenvíen las solicitudes.
@@ -90,10 +90,10 @@ La preview usa la API real. El backend debe permitir el origen del navegador por
 
 ## Subdominio
 
-`routes` declara `daywave.matiasgaleano.dev` como dominio propio (`custom_domain: true`). Cloudflare administra el registro DNS y el certificado. Para retirarlo, quitar la entrada y desplegar, o eliminarlo en **Workers & Pages › daywave › Settings › Domains & Routes**. No se usa ningún dominio adicional.
+`routes` declara `daywave.club` y `daywave.matiasgaleano.dev` como dominios propios (`custom_domain: true`). Cloudflare administra sus registros DNS y certificados, y cada despliegue deja exactamente los dominios listados: uno agregado solo desde el panel se elimina en el siguiente despliegue. `daywave.matiasgaleano.dev` sigue declarado para conservar su registro y su certificado; la zona `matiasgaleano.dev` lo redirige con un 301 a `https://daywave.club` conservando ruta y query (Redirect Rule, corre antes del Worker). En la zona `daywave.club`, `www` es un registro de relleno con proxy (`A 192.0.2.1`) y una Redirect Rule lo envía con un 301 al apex. Para retirar un dominio, quitar la entrada y desplegar, o eliminarlo en **Workers & Pages › daywave › Settings › Domains & Routes**.
 
 ## Dependencias del backend
 
-- `corsAllowedOrigins` de `daywave-api` (`deploy/production.json`) debe incluir `https://daywave.matiasgaleano.dev`, sin barra final.
+- `corsAllowedOrigins` de `daywave-api` (`deploy/production.json`) debe incluir `https://daywave.club`, sin barra final.
 - Si cambia la URL de la API, actualizar `apiBaseUrl` y publicar un release del frontend.
 - El release que publica `/datos-de-spotify` y `/spotify-data` sale solo después de la limpieza de datos de Spotify de la API (`spotify-purge` con `--verify` en 0) y de borrar los archivos legados `spotify-links.json`: la página afirma que Daywave no guarda datos de Spotify. Su frase sobre copias de seguridad vale solo si las copias bajo demanda hechas antes de la limpieza se borran, y la ventana de recuperación a un punto en el tiempo vence, a más tardar el 31 de enero de 2027.

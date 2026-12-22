@@ -1,51 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://daywave.matiasgaleano.dev/</loc>
+    <loc>https://daywave.club/</loc>
     <changefreq>daily</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/history</loc>
+    <loc>https://daywave.club/history</loc>
     <changefreq>daily</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/es</loc>
+    <loc>https://daywave.club/es</loc>
     <changefreq>daily</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/en</loc>
+    <loc>https://daywave.club/en</loc>
     <changefreq>daily</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/es/history</loc>
+    <loc>https://daywave.club/es/history</loc>
     <changefreq>daily</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/en/history</loc>
+    <loc>https://daywave.club/en/history</loc>
     <changefreq>daily</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/privacidad</loc>
+    <loc>https://daywave.club/privacidad</loc>
     <changefreq>yearly</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/privacy</loc>
+    <loc>https://daywave.club/privacy</loc>
     <changefreq>yearly</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/terminos</loc>
+    <loc>https://daywave.club/terminos</loc>
     <changefreq>yearly</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/terms</loc>
+    <loc>https://daywave.club/terms</loc>
     <changefreq>yearly</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/datos-de-spotify</loc>
+    <loc>https://daywave.club/datos-de-spotify</loc>
     <changefreq>yearly</changefreq>
   </url>
   <url>
-    <loc>https://daywave.matiasgaleano.dev/spotify-data</loc>
+    <loc>https://daywave.club/spotify-data</loc>
     <changefreq>yearly</changefreq>
   </url>
 </urlset>

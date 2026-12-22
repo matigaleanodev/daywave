@@ -56,7 +56,7 @@ page social-card 1200 630 "$paper" "$(cat <<HTML
     <h1 style="margin:0 0 20px;font-family:Newsreader,Georgia,serif;font-weight:520;font-size:84px;line-height:.99;letter-spacing:-.034em;text-wrap:balance">Una canción compartida cada día.</h1>
     <p lang="en" style="margin:0;font-size:36px;font-weight:600;color:$amber_text">One day. One song. One world.</p>
   </section>
-  <p style="margin:0;font-size:28px;color:$muted">daywave.matiasgaleano.dev</p>
+  <p style="margin:0;font-size:28px;color:$muted">daywave.club</p>
 </main>
 HTML
 )"

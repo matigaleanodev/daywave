@@ -13,6 +13,12 @@
   // Único origen público: sin workers.dev ni URLs de preview que dupliquen el sitio.
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "daywave.matiasgaleano.dev", "custom_domain": true }],
+  // daywave.club es el dominio principal. daywave.matiasgaleano.dev se conserva para que su
+  // registro DNS y su certificado sigan vigentes: una Redirect Rule de la zona matiasgaleano.dev
+  // lo redirige con 301 a daywave.club antes de llegar al Worker.
+  "routes": [
+    { "pattern": "daywave.club", "custom_domain": true },
+    { "pattern": "daywave.matiasgaleano.dev", "custom_domain": true },
+  ],
   "observability": { "enabled": false },
 }

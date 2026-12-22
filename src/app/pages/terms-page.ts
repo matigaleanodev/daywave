@@ -28,7 +28,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
         <h1 #heading id="terms-title" class="edition-title" tabindex="-1">Terms of use</h1>
         <p>
           Daywave is a free personal project by Matías Galeano that shares one song a day at
-          daywave.matiasgaleano.dev. By using Daywave you accept these terms and the
+          daywave.club. By using Daywave you accept these terms and the
           <a class="edition-link underline" routerLink="/privacy">privacy policy</a>. If you don't
           agree, please don't use the site.
         </p>
@@ -109,7 +109,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
         <h1 #heading id="terms-title" class="edition-title" tabindex="-1">Términos de uso</h1>
         <p>
           Daywave es un proyecto personal y gratuito de Matías Galeano que comparte una canción por
-          día en daywave.matiasgaleano.dev. Al usar Daywave aceptás estos términos y la
+          día en daywave.club. Al usar Daywave aceptás estos términos y la
           <a class="edition-link underline" routerLink="/privacidad">política de privacidad</a>. Si
           no estás de acuerdo, no uses el sitio.
         </p>

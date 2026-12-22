@@ -19,6 +19,6 @@ Angular 22 standalone, TypeScript strict, SCSS, rutas lazy con Angular Router y 
 
 ## Publicación
 
-El sitio se sirve con Cloudflare Workers y assets estáticos en `https://daywave.matiasgaleano.dev`. `npm run preview` compila para producción, verifica la salida y la sirve en local con Wrangler. Integrar un release en `main` despliega automáticamente y publica su tag y release. La [guía de despliegue](../DEPLOYMENT.es.md) cubre la configuración de Workers, los valores públicos, los secretos, la configuración inicial, el rollback y el dominio propio.
+El sitio se sirve con Cloudflare Workers y assets estáticos en `https://daywave.club`. `npm run preview` compila para producción, verifica la salida y la sirve en local con Wrangler. Integrar un release en `main` despliega automáticamente y publica su tag y release. La [guía de despliegue](../DEPLOYMENT.es.md) cubre la configuración de Workers, los valores públicos, los secretos, la configuración inicial, el rollback y el dominio propio.
 
 Los metadatos para compartir (título, descripción, Open Graph y la tarjeta social) forman parte de `src/index.html`, así que las vistas previas de enlaces funcionan sin JavaScript. Como todas las rutas reciben el mismo HTML, la URL canónica se declara por ruta al navegar y la página 404 se marca `noindex`. `public/robots.txt` y `public/sitemap.xml` listan las rutas públicas. Los PNG de marca se generan desde las dos fuentes de la marca, `public/daywave-mark.svg` (isotipo) y `public/favicon.svg` (favicon), con `bash scripts/brand-assets.sh`.

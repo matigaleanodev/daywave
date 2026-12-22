@@ -9,9 +9,9 @@
 
 [Español](README.es.md) · [Changelog](CHANGELOG.md)
 
-Public music discovery frontend for [Daywave](https://daywave.matiasgaleano.dev): one shared daily song, a short selection note, Spotify links and a chronological archive. The backend is [daywave-api](https://github.com/matigaleanodev/daywave-api); the brand is documented in the [Daily Edition design](DESIGN.en.md).
+Public music discovery frontend for [Daywave](https://daywave.club): one shared daily song, a short selection note, Spotify links and a chronological archive. The backend is [daywave-api](https://github.com/matigaleanodev/daywave-api); the brand is documented in the [Daily Edition design](DESIGN.en.md).
 
-[![Daywave](public/social-card.png)](https://daywave.matiasgaleano.dev)
+[![Daywave](public/social-card.png)](https://daywave.club)
 
 ## Stack
 

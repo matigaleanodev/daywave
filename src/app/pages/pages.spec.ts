@@ -931,7 +931,7 @@ describe('Public pages', () => {
     await harness.navigateByUrl('/datos-de-spotify');
     expect(page().querySelector('h1')?.textContent).toContain('Datos de Spotify');
     expect(page().getAttribute('lang')).toBeNull();
-    expect(text()).toContain('Última actualización: 20 de diciembre de 2026');
+    expect(text()).toContain('Última actualización: 1 de enero de 2027');
     for (const copy of [
       'Daywave no guarda datos de Spotify',
       'hasta 10 minutos',
@@ -942,6 +942,7 @@ describe('Public pages', () => {
       'embed oficial de Spotify',
       'MusicBrainz, ListenBrainz y Wikidata',
       'La edición se ve igual',
+      'tapa del disco de Cover',
     ]) {
       expect(text()).toContain(copy);
     }
@@ -955,7 +956,7 @@ describe('Public pages', () => {
     await harness.navigateByUrl('/spotify-data');
     expect(page().querySelector('h1')?.textContent).toContain('Spotify data');
     expect(page().getAttribute('lang')).toBe('en');
-    expect(text()).toContain('Last updated: December 20, 2026');
+    expect(text()).toContain('Last updated: January 1, 2027');
     for (const copy of [
       "Daywave doesn't store Spotify data",
       'up to 10 minutes',
@@ -966,6 +967,7 @@ describe('Public pages', () => {
       "Spotify's official embed",
       'MusicBrainz, ListenBrainz and Wikidata',
       'The edition looks the same',
+      'album cover from Cover Art Archive',
     ]) {
       expect(text()).toContain(copy);
     }

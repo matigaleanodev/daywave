@@ -215,8 +215,93 @@ async function playerEdition(date, extraId) {
     : { status: 'unavailable' };
 }
 
-// Las tarjetas sociales usan siempre arte propio de Daywave, nunca la portada de Spotify.
+// Las tarjetas sociales nunca usan la portada de Spotify: llevan la tapa del disco de Cover Art
+// Archive (`/art/...`) y, si no la hay, el arte propio de Daywave.
 const socialCard = `${siteUrl}/social-card.png`;
+const coverArtOrigin = 'https://coverartarchive.org';
+const mbidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const artCache = 'public, max-age=86400';
+const maxArtBytes = 2 * 1024 * 1024;
+
+/** `/art/...` de una edición: la imagen de su tarjeta. */
+const artPath = (date, extraId) =>
+  extraId === undefined ? `/art/${date}` : `/art/extras/${date}/${extraId}`;
+
+/**
+ * El `release group` de MusicBrainz del disco de una edición visible en UTC, como la tarjeta
+ * (`/tracks/:date/cover-art`, `/extras/:date/:id/cover-art`). Cualquier otra respuesta: sin tapa.
+ */
+async function findCoverArt(date, extraId) {
+  const url =
+    extraId === undefined
+      ? `${api}/tracks/${date}/cover-art?timezone=UTC`
+      : `${api}/extras/${date}/${encodeURIComponent(extraId)}/cover-art`;
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(1500),
+    });
+    if (response.status !== 200) return null;
+    const mbid = (await response.json())?.data?.releaseGroupMbid;
+    return typeof mbid === 'string' && mbidPattern.test(mbid) ? mbid : null;
+  } catch {
+    return null;
+  }
+}
+
+/** La tapa frontal de 500 px del disco en Cover Art Archive, solo si es JPEG o PNG. */
+async function fetchCoverImage(mbid) {
+  try {
+    const response = await fetch(`${coverArtOrigin}/release-group/${mbid}/front-500`, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return null;
+    const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+    if (type !== 'image/jpeg' && type !== 'image/png') return null;
+    const bytes = await response.arrayBuffer();
+    if (!bytes.byteLength || bytes.byteLength > maxArtBytes) return null;
+    return { bytes, type };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `/art/...`: la tapa del disco servida desde el propio dominio, con caché de un día por edición.
+ * Sin tapa (edición no visible, disco sin confirmar o sin imagen) redirige a la tarjeta genérica.
+ */
+async function artResponse(date, extraId, method) {
+  const cache = globalThis.caches?.default;
+  const key = new Request(`${siteUrl}${artPath(date, extraId)}`);
+  const hit = await cache?.match(key);
+  if (hit) return method === 'HEAD' ? new Response(null, hit) : hit;
+  const mbid = await findCoverArt(date, extraId);
+  const image = mbid && (await fetchCoverImage(mbid));
+  if (!image) {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        ...securityHeaders,
+        Location: socialCard,
+        'Cache-Control': 'public, max-age=300',
+        'X-Robots-Tag': 'noindex',
+      },
+    });
+  }
+  const response = new Response(image.bytes, {
+    headers: {
+      ...securityHeaders,
+      'Content-Type': image.type,
+      'Cache-Control': artCache,
+      'X-Robots-Tag': 'noindex',
+    },
+  });
+  await cache?.put(key, response.clone());
+  return method === 'HEAD' ? new Response(null, response) : response;
+}
 
 let covers;
 function coverResolver() {
@@ -265,6 +350,7 @@ const copy = {
     spotify: 'Datos de Spotify · Daywave',
     note: (track) => track.description,
     cardAlt: 'Daywave. Una canción compartida cada día.',
+    coverAlt: (track) => `Tapa del disco ${track.album}, de ${track.artist}`,
   },
   en: {
     lang: 'en',
@@ -279,6 +365,7 @@ const copy = {
     spotify: 'Spotify data · Daywave',
     note: (track) => track.descriptionEn,
     cardAlt: 'Daywave. One song shared every day.',
+    coverAlt: (track) => `Cover of ${track.album} by ${track.artist}`,
   },
 };
 
@@ -366,8 +453,8 @@ function localizedPage(asset, page, track, method) {
   }
   if (card) {
     const title = `${track.title} · ${track.artist} (${track.releaseYear})`;
-    const image = socialCard;
-    const imageAlt = copy[card.language].cardAlt;
+    const image = `${siteUrl}${artPath(track.date, page.extraId)}`;
+    const imageAlt = copy[card.language].coverAlt(track);
     tags.push(
       ['property', 'og:type', 'music.song'],
       ['property', 'og:title', title],
@@ -405,6 +492,14 @@ function localizedPage(asset, page, track, method) {
       .join('') + links.join('');
   const oldTags = [
     ...[...unique.values()].map(([attribute, key]) => `meta[${attribute}="${key}"]`),
+    // Tipo y medidas de la tarjeta genérica: no describen la tapa del disco.
+    ...(card
+      ? [
+          'meta[property="og:image:type"]',
+          'meta[property="og:image:width"]',
+          'meta[property="og:image:height"]',
+        ]
+      : []),
     'link[rel="canonical"]',
     'link[rel="alternate"][hreflang]',
   ];
@@ -517,6 +612,14 @@ export default {
       }
       const date = /^\/covers\/([^/]+)$/.exec(pathname)?.[1];
       return coverResponse(await coverResolver().resolve(date, env), method);
+    }
+
+    if (pathname === '/art' || pathname.startsWith('/art/')) {
+      const special = /^\/art\/extras\/([^/]+)\/([^/]+)$/.exec(pathname);
+      const date = special?.[1] ?? /^\/art\/([^/]+)$/.exec(pathname)?.[1];
+      const id = special?.[2];
+      if (!isCalendarDate(date) || (id !== undefined && !isExtraId(id))) return notFound(method);
+      return artResponse(date, id, method);
     }
 
     if (pathname === '/player' || pathname.startsWith('/player/')) {

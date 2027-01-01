@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 1.7.0
+
+- Los enlaces a las ediciones usan la tapa de Cover Art Archive en las tarjetas de Open Graph y X cuando está disponible. El Worker sirve la imagen desde `daywave.club` y usa la tarjeta social de Daywave como respaldo.
+
 ## 1.6.3
 
 - Daywave pasa a `https://daywave.club`: los enlaces canónicos, Open Graph, Player Cards, sitemap, robots, la tarjeta social y las páginas legales lo usan. El Worker conserva `daywave.matiasgaleano.dev` como dominio propio para que redirija al nuevo.

@@ -21,7 +21,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
     <article class="edition-rule max-w-[60rem]" aria-labelledby="spotify-title">
       @if (english) {
         <p class="legal-meta">
-          Last updated: December 20, 2026 ·
+          Last updated: January 1, 2027 ·
           <a class="edition-link underline" routerLink="/datos-de-spotify" hreflang="es" lang="es"
             >Leer en español</a
           >
@@ -91,7 +91,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
           select “Listen here”. Daywave's cards on X use the same official player. What happens from
           then on is explained in the
           <a class="edition-link underline" routerLink="/privacy">privacy policy</a>. Link previews
-          of Daywave on social networks use Daywave's own artwork, never Spotify covers.
+          of Daywave on social networks show the album cover from Cover Art Archive (MusicBrainz),
+          or Daywave's own artwork when there is none, never Spotify covers.
         </p>
 
         <h2>Notes and editorial data</h2>
@@ -118,7 +119,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
         </p>
       } @else {
         <p class="legal-meta">
-          Última actualización: 20 de diciembre de 2026 ·
+          Última actualización: 1 de enero de 2027 ·
           <a class="edition-link underline" routerLink="/spotify-data" hreflang="en" lang="en"
             >Read in English</a
           >
@@ -190,8 +191,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
           «Escuchar acá». Las tarjetas de Daywave en X usan el mismo reproductor oficial. Qué pasa
           desde ese momento se explica en la
           <a class="edition-link underline" routerLink="/privacidad">política de privacidad</a>. Las
-          vistas previas de enlaces de Daywave en redes sociales usan arte propio, nunca portadas de
-          Spotify.
+          vistas previas de enlaces de Daywave en redes sociales muestran la tapa del disco de Cover
+          Art Archive (MusicBrainz), o arte propio si no la hay, nunca portadas de Spotify.
         </p>
 
         <h2>Notas y datos editoriales</h2>

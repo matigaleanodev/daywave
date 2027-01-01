@@ -2,6 +2,10 @@
 
 [Español](CHANGELOG.es.md)
 
+## 1.7.0
+
+- Shared edition links use the album cover from Cover Art Archive for Open Graph and X cards when available. The Worker serves the image from `daywave.club` and falls back to the Daywave social card.
+
 ## 1.6.3
 
 - Daywave moves to `https://daywave.club`: canonical links, Open Graph, Player Cards, sitemap, robots, the social card and the legal pages use it. The Worker keeps `daywave.matiasgaleano.dev` as a custom domain so it can redirect to the new one.

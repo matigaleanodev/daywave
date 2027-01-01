@@ -115,9 +115,13 @@ test('renders an editorial Player Card on the Angular edition and preserves fram
   assert.equal(meta(document, 'twitter:card'), 'player');
   assert.equal(meta(document, 'twitter:title'), 'Song & <Test> · Artist (1994)');
   assert.equal(meta(document, 'twitter:description'), track.descriptionEn);
-  assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
-  assert.equal(meta(document, 'og:image'), `${site}/social-card.png`);
-  assert.equal(meta(document, 'og:image:width'), '1200');
+  assert.equal(meta(document, 'twitter:image'), `${site}/art/${date}`);
+  assert.equal(meta(document, 'og:image'), `${site}/art/${date}`);
+  assert.equal(meta(document, 'og:image:alt'), 'Cover of Album "Name" by Artist');
+  // Las medidas de la tarjeta genérica no describen la tapa.
+  assert.equal(meta(document, 'og:image:width'), undefined);
+  assert.equal(meta(document, 'og:image:height'), undefined);
+  assert.equal(meta(document, 'og:image:type'), undefined);
   assert.equal(meta(document, 'twitter:player'), `${site}/player/${date}`);
   assert.equal(meta(document, 'twitter:player:width'), '1280');
   assert.equal(meta(document, 'twitter:player:height'), '800');
@@ -209,7 +213,7 @@ test('HEAD keeps the same dynamic cache policy and omits the response body', asy
   }
 });
 
-test('social cards always use Daywave art, never the album cover', async () => {
+test('social cards use the /art route, never the Spotify cover of an older API', async () => {
   for (const coverUrl of [
     'https://i.scdn.co/image/album',
     'https://user:password@invalid.example/image',
@@ -220,8 +224,8 @@ test('social cards always use Daywave art, never the album cover', async () => {
     const html = await response.text();
     const { document } = new JSDOM(html).window;
     assert.equal(meta(document, 'twitter:card'), 'player');
-    assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
-    assert.equal(meta(document, 'og:image'), `${site}/social-card.png`);
+    assert.equal(meta(document, 'twitter:image'), `${site}/art/${date}`);
+    assert.equal(meta(document, 'og:image'), `${site}/art/${date}`);
     assert.doesNotMatch(html, /scdn\.co/);
   }
 });
@@ -303,7 +307,7 @@ test('an English edition address opens with an English card and English page met
   assert.equal(meta(document, 'og:locale:alternate'), 'es_AR');
   assert.equal(meta(document, 'og:description'), track.descriptionEn);
   assert.equal(meta(document, 'twitter:card'), 'player');
-  assert.equal(meta(document, 'og:image:alt'), 'Daywave. One song shared every day.');
+  assert.equal(meta(document, 'og:image:alt'), 'Cover of Album "Name" by Artist');
   assert.equal(document.querySelectorAll('meta[property="og:title"]').length, 1);
   assert.deepEqual(links(document), {
     canonical: `${site}/en/tracks/${date}`,
@@ -323,7 +327,7 @@ test('a Spanish edition address opens with the Spanish note', async () => {
   assert.equal(meta(document, 'og:url'), `${site}/es/tracks/${date}`);
   assert.equal(meta(document, 'og:description'), track.description);
   assert.equal(meta(document, 'twitter:description'), track.description);
-  assert.equal(meta(document, 'og:image:alt'), 'Daywave. Una canción compartida cada día.');
+  assert.equal(meta(document, 'og:image:alt'), 'Tapa del disco Album "Name", de Artist');
   assert.equal(links(document).canonical, `${site}/es/tracks/${date}`);
 });
 
@@ -447,7 +451,7 @@ function mockExtra(day, status, body, id = extraId) {
   upstream.set(`${config.apiBaseUrl}/extras/${day}/${id}`, Response.json(body, { status }));
 }
 
-test('a special edition address gets its own card with Daywave art and its own player', async () => {
+test('a special edition address gets its own card with its cover and its own player', async () => {
   mockExtra(date, 200, { data: extra });
   const response = await request(`/en/extras/${date}/${extraId}`);
   assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
@@ -455,8 +459,8 @@ test('a special edition address gets its own card with Daywave art and its own p
   assert.equal(document.title, 'Special edition · Daywave');
   assert.equal(meta(document, 'twitter:card'), 'player');
   assert.equal(meta(document, 'og:description'), track.descriptionEn);
-  assert.equal(meta(document, 'og:image'), `${site}/social-card.png`);
-  assert.equal(meta(document, 'twitter:image'), `${site}/social-card.png`);
+  assert.equal(meta(document, 'og:image'), `${site}/art/extras/${date}/${extraId}`);
+  assert.equal(meta(document, 'twitter:image'), `${site}/art/extras/${date}/${extraId}`);
   assert.equal(meta(document, 'twitter:player'), `${site}/player/extras/${date}/${extraId}`);
   assert.deepEqual(links(document), {
     canonical: `${site}/en/extras/${date}/${extraId}`,

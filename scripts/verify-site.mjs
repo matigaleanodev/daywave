@@ -181,6 +181,12 @@ for (const path of ['/listen', '/listen/nada', '/listen/tracks/2027-02-30', '/li
   await check(path, { status: 404, type: 'text/plain', cache: 'no-store' });
 }
 
+// /art solo acepta una fecha, o una fecha y un identificador bajo /art/extras: cualquier otra ruta
+// es 404 sin caché y sin consultar a la API ni a Cover Art Archive.
+for (const path of ['/art', '/art/nada', '/art/2027-02-30', '/art/extras/2027-01-05']) {
+  await check(path, { status: 404, type: 'text/plain', cache: 'no-store' });
+}
+
 // Contra el sitio publicado, la API tiene que aceptar su origen por CORS.
 if (origin === siteUrl) {
   try {
